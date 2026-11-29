@@ -17,7 +17,7 @@ function Rate({value,limits,signed=false}) {
     {Number.isFinite(value)&&<span className="intraday-rate-bar" aria-hidden="true" style={{left:(Math.min(0,value)-limits[0])/limits[1]*100+'%',width:Math.abs(value)/limits[1]*100+'%',...(signed?{background:value<0?'#216c562d':'#a43d392d'}:{})}}/>}<span>{signed?signedPercent(value):percent(value)}</span>
   </span>;
 }
-const units={'CNY/g':'元/克','CNY/kg':'元/千克','CNY/t':'元/吨','CNY/bbl':'元/桶'};
+const units={'CNY/g':'元/克','CNY/kg':'元/千克','CNY/t':'元/吨','CNY/500kg':'元/500千克','CNY/bbl':'元/桶'};
 const sameQuotes=(a,b,codes)=>codes.every(code=>a.get(code)===b.get(code));
 const sameGroup=(a,b)=>a.group===b.group&&sameQuotes(a.quotes,b.quotes,a.group.codes);
 const compactBasis=globalThis.matchMedia?.('(max-width:1100px)');
@@ -82,7 +82,7 @@ export default function Intraday() {
   useEffect(()=>{if(months.length&&selection!==series)select(series);if(/^(IO|HO|MO)\d{4}$/.test(series))live.current?.select(series);save(selection);const query=new URLSearchParams(location.search);query.delete('view');query.set('series',selection);history.replaceState({},'',location.pathname+'?'+query);},[series,selection]);
   const groups=useMemo(()=>{
     const entries=(feed.catalog?.codes||[]).map(code=>[code,feed.catalog.metadata[code]]);
-    return ['000016.SH','000300.SH','000905.SH','000852.SH','AU','AG','CU','SC','JM','RB','SH','M','CF','P'].map(code=>{
+    return ['000016.SH','000300.SH','000905.SH','000852.SH','AU','AG','CU','SC','JM','RB','SH','M','CF','P','SR','LH','JD'].map(code=>{
       const index=feed.catalog?.metadata[code]?.kind==='index',selected=feed.catalog?.commodity_selection?.[code],metadata=Object.fromEntries(entries.filter(([c,m])=>index?c===code||m.kind==='future'&&m.underlying===code:m.kind==='future'&&m.product===code&&(!selected||selected.includes(c))));
       return {code,index,metadata,codes:Object.keys(metadata)};
     }).filter(group=>group.codes.length);
