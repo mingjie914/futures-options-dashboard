@@ -55,6 +55,8 @@ def eod_snapshot(raw, day):
     is_future = futures is not None
     spot = None if is_future else raw['spot'][day]
     futures_close = futures.get(day, {}) if is_future else {}
+    settlement = raw.get('settlement', {}).get(day, {}) if is_future else {}
+    settlement_futures, settlement_iv = settlement.get('futures', {}), settlement.get('iv', {})
     months, rows = [], []
     groups = {}
     for code, meta in sorted(active.items()):
@@ -66,6 +68,7 @@ def eod_snapshot(raw, day):
         days = (datetime.fromisoformat(expiry) - datetime.fromisoformat(day)).days
         t = days / 365
         pairs = {}
+        future_settle = number(settlement_futures.get(series))
         for code, meta in contracts:
             symbol = code.split('.')[0]
             close, volume, oi = map(number, prices.get((day, symbol), (None, None, None)))
@@ -76,6 +79,8 @@ def eod_snapshot(raw, day):
             group.append(dict(code=code, month=month_id, strike=strike, cp=cp, expiry=expiry,
                               t=t, multiplier=meta['multiplier'], close=close, volume=volume, oi=oi,
                               oi_prev=oi_prev, oi_change=oi-oi_prev if oi is not None and oi_prev is not None else None))
+            if future_settle and t > 0 and (iv := number(settlement_iv.get(symbol))):
+                group[-1]['iv'] = iv
         forward = None if is_future else close_forward(pairs, spot, t)
         if not is_future:
             for row in group:
@@ -89,12 +94,16 @@ def eod_snapshot(raw, day):
                            contracts=len(group), quoted=0, priced=sum(row['close'] is not None for row in group))
         if is_future:
             month['future_close'] = futures_close.get(series)
+            if future_settle:
+                month['future_settle'] = future_settle
         months.append(month)
     snapshot = dict(mode='eod', asof=day+'T15:00:00+08:00', trade_date=day,
                     spot=spot, source='RDS 日线', test_only=False, months=months, rows=rows,
                     coverage={'contracts':len(rows), 'quoted':0})
     if is_future:
         snapshot['underlying_kind'] = 'future'
+        if settlement:
+            snapshot['iv_basis'] = 'settlement'
     else:
         snapshot.update(rates={'risk_free': RATE}, warnings=['仅使用有成交的收盘价反解 IV，无买卖盘口'])
     return signed_snapshot(snapshot)
@@ -143,7 +152,8 @@ def normalize_eod(eod):
             fields += ('iv', 'delta', 'quality', 't', 'close', 'volume')
         current['previous_eod'] = dict(
             trade_date=previous_day, spot=previous['spot'], months=previous['months'],
-            rows=[{field: row.get(field) for field in fields} for row in previous['rows']],
+            rows=[{field: row.get(field) for field in fields + (('iv',) if previous.get('iv_basis') and 'iv' in row else ())}
+                  for row in previous['rows']],
         )
         del current['snapshot_id']
         return signed_snapshot(current)

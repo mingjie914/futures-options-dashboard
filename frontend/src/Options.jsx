@@ -113,9 +113,9 @@ function rowsByMonth(rows) {
   return index;
 }
 
-function smilePoints(groups, spot) {
+function smilePoints(groups, spot, settlement) {
   const chain = groups.map(([strike, legs]) => ({ strike, ...legs }));
-  return optionSmile(chain, toNumber(spot)).map(([strike, iv]) => [strike, iv === null ? null : iv * 100]);
+  return optionSmile(chain, toNumber(spot), settlement).map(([strike, iv]) => [strike, iv === null ? null : iv * 100]);
 }
 
 const NO_ROWS = [];
@@ -135,10 +135,11 @@ function MonthChart({ snapshot, rows, previousRows, month, color, basis, compara
   const { spot, trade_date: date, previous_eod: prior } = snapshot;
   const eod = snapshot.mode === 'eod';
   const future = snapshot.underlying_kind === 'future';
-  const reference = future ? month.future_close : eod ? month.forward : spot;
-  const previousReference = !future && eod ? prior?.months?.find(item => String(item.id) === month.id)?.forward : prior?.spot;
-  const points = useMemo(() => smilePoints(groups, reference), [groups, reference]);
-  const previousPoints = useMemo(() => smilePoints(previousGroups, previousReference), [previousGroups, previousReference]);
+  const priorMonth = prior?.months?.find(item => String(item.id) === month.id);
+  const reference = future ? month.future_settle : eod ? month.forward : spot;
+  const previousReference = future ? priorMonth?.future_settle : eod ? priorMonth?.forward : prior?.spot;
+  const points = useMemo(() => smilePoints(groups, reference, future), [groups, reference, future]);
+  const previousPoints = useMemo(() => smilePoints(previousGroups, previousReference, future), [previousGroups, previousReference, future]);
   const hasPrevious = previousPoints.some(([, iv]) => iv !== null);
   const hasIv = points.some(([, iv]) => iv !== null) || hasPrevious;
   const showVolume = monthRows.some(row => Number.isFinite(row.volume));
@@ -148,7 +149,7 @@ function MonthChart({ snapshot, rows, previousRows, month, color, basis, compara
 
   useChart(chartRef, chart => {
     const strikeValues = values => groups.map(([strike], i) => [strike, values[i]]);
-    const spotValue = toNumber(future ? reference : spot);
+    const spotValue = toNumber(future ? reference ?? month.future_close : spot);
     const atMoney = spotValue === null ? undefined : {silent: true, symbol: 'none', label: {show: false},
       lineStyle: {color: '#aeb5bf', type: 'dashed'}, data: [{xAxis: spotValue}]};
     const ivLine = (name, values, color, dashed = false) => {
@@ -217,13 +218,14 @@ function MonthChart({ snapshot, rows, previousRows, month, color, basis, compara
       ],
       series,
     }, true);
-  }, [groups, points, previousPoints, hasPrevious, hasIv, hasHolding, hasOi, showVolume, date, prior, spot, future, reference]);
+  }, [groups, points, previousPoints, hasPrevious, hasIv, hasHolding, hasOi, showVolume, date, prior, spot, future, reference, month.future_close]);
 
   return <section className="options-month-panel" id={`options-month-${month.id}`}>
     <div className="options-month-heading">
       <h2><ColoredCode code={month.code} color={color} /></h2>
       <span className="options-muted">{formatDte(month)} / <time dateTime={month.expiry}>{formatDate(month.expiry)}</time></span>
-      {future && month.future_close != null && <span className="options-muted">标的 {price(month.future_close)}</span>}
+      {future && (reference ?? month.future_close) != null && <span className="options-muted">
+        {reference == null ? '标的' : '期货结算'} {price(reference ?? month.future_close)}</span>}
       <button className="options-plain-button" type="button" aria-expanded={open}
         aria-controls={`options-details-${month.id}`} onClick={() => onDetailsChange(open ? null : month.id)}>
         {eod ? '收盘明细' : '截面明细'}
@@ -234,7 +236,7 @@ function MonthChart({ snapshot, rows, previousRows, month, color, basis, compara
     {hasIv || hasHolding ? <div className="options-month-chart" ref={chartRef}
       role="img" aria-label={`${month.code} ${hasIv ? '隐波、' : ''}持仓与成交`} /> : <EmptyState title="暂无数据" />}
     <div id={`options-details-${month.id}`} className="options-strike-details" hidden={!open}>
-      {open && <StrikeDetails rows={rows} reference={reference ?? spot} code={month.code} future={future} />}
+      {open && <StrikeDetails rows={rows} reference={future ? month.future_close : reference ?? spot} code={month.code} future={future} />}
     </div>
   </section>;
 }
@@ -244,9 +246,10 @@ function OptionsAnalysis({ snapshot, detailsMonth, onDetailsChange }) {
   const [preferredView, setView] = usePreference('options.analysis.view', 'months');
   const eod = snapshot.mode === 'eod';
   const future = snapshot.underlying_kind === 'future';
+  const settlement = snapshot.iv_basis === 'settlement';
   const views = future ? SURFACE_VIEWS.slice(0, 1) : eod ? SURFACE_VIEWS.slice(0, 2) : SURFACE_VIEWS;
   const view = !detailsMonth && views.some(([id]) => id === preferredView) ? preferredView : 'months';
-  const needsSurface = !future && (eod || view !== 'months');
+  const needsSurface = settlement || !future && (eod || view !== 'months');
   const surface = useMemo(() => needsSurface ? surfaceMetrics(rows, months) : NO_ROWS, [needsSurface, rows, months]);
   const [preferredBasis, setBasis] = usePreference('options.holding.basis','daily');
   const basis = eod ? 'daily' : preferredBasis;
@@ -276,8 +279,8 @@ function OptionsAnalysis({ snapshot, detailsMonth, onDetailsChange }) {
     requestAnimationFrame(() => document.getElementById(`options-month-${id}`)?.scrollIntoView());
   }, [setView]);
   return <div className="options-analysis">
-    {eod && !future && <TermOverview surface={surface} previous={snapshot.previous_eod}
-      date={snapshot.trade_date} onSelect={scrollToMonth} />}
+    {eod && needsSurface && <TermOverview surface={surface} previous={snapshot.previous_eod}
+      date={snapshot.trade_date} onSelect={scrollToMonth} settlement={settlement} />}
     {views.length > 1 && <div className="options-segment options-analysis-tools">
       {views.map(([id, label]) =>
         <button key={id} type="button" aria-pressed={view === id} onClick={() => {

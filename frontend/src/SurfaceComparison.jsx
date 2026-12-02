@@ -14,7 +14,7 @@ const fmt = (x, digits = 1) => Number.isFinite(x) ? x.toFixed(digits) : '—';
 const change = (current, previous) => Number.isFinite(current) && Number.isFinite(previous) ? current - previous : null;
 const signed = value => Number.isFinite(value) ? (value >= 0.05 ? '+' : '') + fmt(Math.abs(value) < 0.05 ? 0 : value) : '—';
 
-export function TermOverview({ surface, previous, date, onSelect }) {
+export function TermOverview({ surface, previous, date, onSelect, settlement = false }) {
   const chartRef = useRef(null);
   const [mode, setMode] = usePreference('options.term.mode', 'levels');
   const data = useMemo(() => {
@@ -38,7 +38,7 @@ export function TermOverview({ surface, previous, date, onSelect }) {
       legend: { top: 0, left: 'center', itemGap: 28, itemWidth: 14, itemHeight: 8, textStyle: { color: '#505c6b', fontSize: 12 }, show: !diff },
       tooltip: { trigger: 'axis', confine: true, renderMode: 'richText',
         formatter: items => axisTooltip(items, value => diff ? signed(value) + ' pp' : fmt(value) + '%') },
-      xAxis: { type: 'category', data: data.map(row => row.code), splitLine: {show:false}, axisLabel: { interval: 0, fontSize: 11, formatter: code => code.slice(-4) }, axisLine: { onZero: false } },
+      xAxis: { type: 'category', data: data.map(row => row.code), splitLine: {show:false}, axisLabel: { interval: 0, hideOverlap: settlement, fontSize: 11, formatter: code => code.slice(-4) }, axisLine: { onZero: false } },
       yAxis: { type: 'value', scale: !diff, axisLabel: { formatter: diff ? '{value} pp' : '{value}%' },
         axisLine: {show:false}, axisTick: {show:false}, splitLine: {show:false} },
       series: diff ? [{ name: '平值 IV 日变动', type: 'bar', barMaxWidth: 32, data: data.map(row => ({
@@ -49,10 +49,10 @@ export function TermOverview({ surface, previous, date, onSelect }) {
     chart.on('click', 'series', event => {
       if (data[event.dataIndex]) onSelect?.(data[event.dataIndex].id);
     });
-  }, [data, date, diff, previous, onSelect]);
+  }, [data, date, diff, previous, onSelect, settlement]);
   return <section className="options-surface options-term">
     <div className="options-heading">
-      <h2>隐波期限结构</h2>
+      <h2>{settlement ? '结算 IV 期限结构' : '隐波期限结构'}</h2>
       {previous && <button className="options-plain-button options-term-toggle" type="button"
         aria-pressed={diff} onClick={() => setMode(diff ? 'levels' : 'change')}>日变动</button>}
     </div>
@@ -61,13 +61,14 @@ export function TermOverview({ surface, previous, date, onSelect }) {
         <div ref={chartRef} className="options-term-chart" role="img" aria-label={diff ? '各月平值隐波日变动' : '平值隐波期限对照'}/> :
         <p className="options-note">暂无有效{diff ? '日变动' : '平值隐波'}</p>}
       <table className="options-mini-table options-term-table">
-        <thead><tr><th scope="col">到期月</th><th scope="col">平值 IV</th><th scope="col">日变动</th><th scope="col">25Δ 偏度</th><th scope="col">日变动</th></tr></thead>
+        <thead><tr><th scope="col">到期月</th><th scope="col">平值 IV</th><th scope="col">日变动</th>
+          {!settlement && <><th scope="col">25Δ 偏度</th><th scope="col">日变动</th></>}</tr></thead>
         <tbody>{data.map(row => <tr key={row.id}>
           <th scope="row"><button type="button" onClick={() => onSelect?.(row.id)}>{row.code}</button></th>
           <td>{Number.isFinite(row.iv) ? fmt(row.iv) + '%' : '—'}</td>
           <td className={row.ivChange > 0 ? 'options-up' : row.ivChange < 0 ? 'options-down' : undefined}>{signed(row.ivChange)}</td>
-          <td>{signed(row.skew25_pp)}</td>
-          <td className={row.skewChange > 0 ? 'options-up' : row.skewChange < 0 ? 'options-down' : undefined}>{signed(row.skewChange)}</td>
+          {!settlement && <><td>{signed(row.skew25_pp)}</td>
+            <td className={row.skewChange > 0 ? 'options-up' : row.skewChange < 0 ? 'options-down' : undefined}>{signed(row.skewChange)}</td></>}
         </tr>)}</tbody>
       </table>
     </div>

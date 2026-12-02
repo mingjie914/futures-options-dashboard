@@ -1,7 +1,8 @@
 import pytest
 from fastapi.testclient import TestClient
+from backend.american import implied as american_iv
 from backend.pricing import price, implied, greeks, payoff_bounds
-from backend.data import normalize,ROOT
+from backend.data import normalize, normalize_eod, ROOT
 from backend.app import app,current
 import backend.app as app_module
 
@@ -13,6 +14,39 @@ import backend.app as app_module
 def test_scipy_reference(f,k,t,v,cp,want):
     assert price(f,k,t,v,cp)==pytest.approx(want,abs=1e-9)
     assert implied(want,f,k,t,cp)==pytest.approx(v,abs=1e-9)
+
+
+@pytest.mark.parametrize('strike,time,side,premium', [
+    (97, 5/365, 'C', 3.499944),
+    (97, 5/365, 'P', 0.500444),
+    (100, 17/365, 'C', 2.924123),
+    (108, 0.2, 'P', 11.063965),
+    (118, 0.9, 'C', 6.665550),
+])
+def test_american_futures_iv_agrees_with_1024_step_tree(strike, time, side, premium):
+    assert american_iv(premium, 100, strike, time, side) == pytest.approx(.34, abs=.00025)
+
+
+def test_commodity_iv_compares_dated_settlements_and_keeps_old_price_fields():
+    prior, day, expiry = '2026-12-01', '2026-12-02', '2026-12-25'
+    symbol = 'AG2701C100'
+    row = dict(series='AG2701', first_trade_date=prior, last_trade_date=expiry, strike=100, cp='C', multiplier=15)
+    raw = dict(trade_date=day, calendar=[prior, day, expiry], futures={prior:{'AG2701':97}, day:{'AG2701':98}},
+               catalog=dict(metadata={symbol+'.SHF':row}, series={'AG2701':dict(last_trade_date=expiry)}),
+               rows=[[prior, symbol, 2, 4, 10], [day, symbol, 2, 0, 13]])
+    base = normalize_eod(raw)
+    assert 'iv_basis' not in base
+    raw['settlement'] = {prior:dict(futures={'AG2701':99}, iv={symbol:.22}), day:dict(futures={'AG2701':101}, iv={symbol:.25})}
+    snapshot = normalize_eod(raw)
+    assert snapshot['iv_basis'] == 'settlement'
+    assert snapshot['months'][0]['future_settle'] == 101
+    assert snapshot['previous_eod']['months'][0]['future_settle'] == 99
+    assert snapshot['previous_eod']['rows'][0]['iv'] == .22
+    assert snapshot['rows'][0] == {**base['rows'][0], 'iv': .25}
+    raw['settlement'][day]['iv'] = {}
+    assert 'iv' not in normalize_eod(raw)['rows'][0]
+    assert american_iv(10, 100, 90, .2, 'C') is None
+    assert american_iv(1, 100, 100, 0, 'P') is None
 
 
 def test_delta_gamma_finite_difference():

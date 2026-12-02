@@ -86,12 +86,14 @@ export function optionStrikeTooltip(items, legs) {
   return hasIv || lines.length ? `<div><span aria-hidden="true">▸</span> ${strike}${iv}${dayChange}</div>${lines.join('')}` : '';
 }
 
-export function optionSmile(rows,spot) {
+export function optionSmile(rows,spot,settlement=false) {
   let atm=null;
-  if(Number.isFinite(spot))for(const r of rows)if(r.C&&r.P&&(!atm||Math.abs(r.strike-spot)<Math.abs(atm.strike-spot)))atm=r;
+  if(!settlement&&Number.isFinite(spot))for(const r of rows)if(r.C&&r.P&&(!atm||Math.abs(r.strike-spot)<Math.abs(atm.strike-spot)))atm=r;
   const valid=v=>Number.isFinite(v)&&v>0;
   return rows.map(r=>{
-    const c=r.C?.iv,p=r.P?.iv,iv=!Number.isFinite(spot)?null:r===atm?(valid(c)&&valid(p)?(c+p)/2:null):r.strike<spot?p:c;
+    const c=r.C?.iv,p=r.P?.iv;
+    const iv=!Number.isFinite(spot)?null:r===atm||settlement&&r.strike===spot
+      ? (valid(c)&&valid(p)?(c+p)/2:null) : r.strike<spot?p:c;
     return [r.strike,valid(iv)?iv:null];
   });
 }

@@ -5,6 +5,8 @@
  * returned skew is in volatility percentage points.
  */
 
+import { optionSmile } from './holdings.js';
+
 const CONTRACT_SIDES = new Set(['C', 'P']);
 
 function finiteNumber(value) {
@@ -52,41 +54,37 @@ function interpolateDelta(rows, cp, target) {
   return interpolate(rows.filter(row => row.cp === cp && validQuote(row)).map(row => ({ value: row.delta, iv: row.iv })), target, 'iv');
 }
 
-function buildPoints(rows, forward) {
+function buildPoints(rows, forward, settlement) {
   if (forward === null) return [];
   const byStrike = new Map();
   for (const row of rows) {
     const strike = positiveFinite(row?.strike);
     if (strike === null || !CONTRACT_SIDES.has(row?.cp)) continue;
-    if (!byStrike.has(strike)) byStrike.set(strike, new Map());
-    const sideRows = byStrike.get(strike);
-    if (!sideRows.has(row.cp)) sideRows.set(row.cp, row);
+    if (!byStrike.has(strike)) byStrike.set(strike, {strike});
+    byStrike.get(strike)[row.cp] ??= row;
   }
 
-  return [...byStrike.entries()]
-    .sort(([left], [right]) => left - right)
-    .map(([strike, sideRows]) => {
-      const cp = strike < forward ? 'P' : 'C';
-      const row = sideRows.get(cp);
-      return {
-        x: strike / forward,
-        iv: validQuote(row) ? row.iv : null,
-        cp,
-        strike,
-      };
-    })
+  const chain = [...byStrike.values()].sort((left, right) => left.strike - right.strike);
+  const settlementPoints = settlement && optionSmile(chain, forward, true);
+  return chain.map((legs, index) => {
+    const {strike} = legs;
+    const cp = strike < forward ? 'P' : 'C';
+    const quote = legs[cp];
+    return {x: strike / forward, iv: settlement ? settlementPoints[index][1] : validQuote(quote) ? quote.iv : null, cp, strike};
+  });
 }
 
 function monthMetrics(month, rows) {
-  const forward = monthForward(rows, month);
-  const points = buildPoints(rows, forward);
+  const settlement = positiveFinite(month?.future_settle);
+  const forward = settlement ?? monthForward(rows, month);
+  const points = buildPoints(rows, forward, settlement !== null);
   const atm = interpolate(
     points.map((point) => ({ value: point.x, iv: point.iv })),
     1,
     'iv',
   );
-  const call25 = interpolateDelta(rows, 'C', 0.25);
-  const put25 = interpolateDelta(rows, 'P', -0.25);
+  const call25 = settlement === null ? interpolateDelta(rows, 'C', 0.25) : null;
+  const put25 = settlement === null ? interpolateDelta(rows, 'P', -0.25) : null;
   const validCount = points.reduce((count, point) => count + (point.iv === null ? 0 : 1), 0);
   return {
     id: month?.id ?? null,

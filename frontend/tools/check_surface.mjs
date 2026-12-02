@@ -55,3 +55,18 @@ const grouped = surfaceMetrics(rows.map(row => ({...row, month: Number(row.month
 assert.deepEqual(grouped[0], surfaceMetrics(rows, [month])[0]);
 assert.equal(grouped[1].valid_count, 0);
 assert.equal(grouped[1].atm_iv, null);
+
+const settlementMonth = {...month, forward: null, future_settle: 100};
+const settlementRows = [
+  {month: month.id, strike: 95, cp: 'P', iv: .2, volume: 0},
+  {month: month.id, strike: 105, cp: 'C', iv: .3, volume: 0},
+];
+const [settled] = surfaceMetrics(settlementRows, [settlementMonth]);
+assert.equal(settled.atm_iv, .25);
+assert.equal(settled.skew25_pp, null);
+assert.equal(surfaceMetrics(settlementRows.slice(1), [settlementMonth])[0].atm_iv, null);
+const exact = settlementRows.concat(
+  {month: month.id, strike: 100, cp:'C', iv:.2},
+  {month: month.id, strike: 100, cp:'P', iv:.24},
+);
+assert.equal(surfaceMetrics(exact, [settlementMonth])[0].atm_iv, .22);
