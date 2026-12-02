@@ -37,7 +37,7 @@ export function intradayRows(data) {
   return points.size?sessionTimes.map(time=>({future_last:null,atm_iv:null,...points.get(time),time})):[];
 }
 
-export function openLive(base, publish,series='MO2611',bootstrapBase='',primaryBase='') {
+export function openLive(base, publish,series='MO',bootstrapBase='',primaryBase='') {
   const routes=[...new Set([primaryBase,base].filter(Boolean).map(url=>url.replace(/\/$/,'')))];
   let socket,retry,watchdog,wake,frame=null,route=0,stopped=false,delay=1000,received=0;
   const state={quotes:new Map(),catalog:null,intraday:null,series,health:null,epoch:null,version:-1,connection:'connecting'};

@@ -133,7 +133,7 @@ test('first subscription needs no directory HTTP; one combined socket reconnects
   const {sockets,requests,timers,states}=setup(t);
   const live=openLive('http://127.0.0.1:18808',state=>states.push(state));
   const ws=sockets[0];ws.readyState=1;ws.onopen();
-  assert.deepEqual(ws.sent[0],{type:'subscribe',kinds:['index','future','option'],fields:['last','prev_close','iv','oi'],series:'MO2611'});
+  assert.deepEqual(ws.sent[0],{type:'subscribe',kinds:['index','future','option'],fields:['last','prev_close','iv','oi'],series:null});
   const message=p=>ws.onmessage({data:JSON.stringify(p)});
   message({type:'snapshot',epoch:'a',version:1,catalog,quotes:{I:{last:10}},health:{source_mode:'wind'}});
   const lastQuotes=states.at(-1).quotes;
@@ -149,7 +149,7 @@ test('first subscription needs no directory HTTP; one combined socket reconnects
   const retained=states.at(-1).quotes;ws.onclose({code:1006});assert.equal(states.at(-1).quotes,retained);
   const retry=timers.keys().next().value;timers.delete(retry);retry();
   sockets[1].readyState=1;sockets[1].onopen();assert.deepEqual(sockets[1].sent[0].kinds,['index','future','option']);
-  await flush();assert.deepEqual(requests,['/api/intraday/v1/bootstrap?series=MO2611']);
+  await flush();assert.deepEqual(requests,['/api/intraday/v1/bootstrap?series=MO']);
   live.close();assert.equal(sockets[1].closed,true);assert.equal(timers.size,0);
 });
 
