@@ -40,6 +40,8 @@
 }
 
 .options-month-selected { background: #f5f7fa; }
+.options-products { flex-wrap: nowrap; overflow-x: auto; }
+.options-products > button { flex: none; white-space: nowrap; }
 
 .options-heading {
   display: flex;

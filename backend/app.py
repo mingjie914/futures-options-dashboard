@@ -14,7 +14,7 @@ from .data import ROOT, load, normalize, normalize_eod, historical_volatility
 from .pricing import scenario, exit_analysis
 from futures.backend.transport import ByteCache, ResearchHTTP, fingerprint, memory_size
 
-EodProduct = Literal['HO', 'IO']
+EodProduct = Literal['HO', 'IO', 'AU', 'AG', 'CU', 'SC', 'JM']
 SNAPSHOT_PATH = '/api/options/v1/snapshot'
 
 app=FastAPI(title='期权分析 · 本地截面',version='0.1.0')

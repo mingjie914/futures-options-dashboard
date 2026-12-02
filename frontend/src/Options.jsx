@@ -7,6 +7,8 @@ import { surfaceMetrics } from './surfaceMetrics.js';
 import { holdingRows, putCallRatio, optionSmile, optionStrikeExtent, optionStrikeTooltip, OPTION_IV_CURVE, OPTION_PRODUCTS, OPTION_SIDES, OPTION_STRIKE_TOOLTIP } from './holdings.js';
 
 const SNAPSHOT_ENDPOINT = '/api/options/v1/snapshot';
+const PRODUCTS = {HO: OPTION_PRODUCTS.HO, IO: OPTION_PRODUCTS.IO, MO: OPTION_PRODUCTS.MO,
+  AU: '黄金', AG: '白银', CU: '铜', SC: '原油', JM: '焦煤'};
 const MISSING = '—';
 function toNumber(value) {
   if (value === null || value === undefined || value === '') return null;
@@ -132,8 +134,9 @@ function MonthChart({ snapshot, rows, previousRows, month, color, basis, compara
   }, [monthRows, previousGroups]);
   const { spot, trade_date: date, previous_eod: prior } = snapshot;
   const eod = snapshot.mode === 'eod';
-  const reference = eod ? month.forward : spot;
-  const previousReference = eod ? prior?.months?.find(item => String(item.id) === month.id)?.forward : prior?.spot;
+  const future = snapshot.underlying_kind === 'future';
+  const reference = future ? month.future_close : eod ? month.forward : spot;
+  const previousReference = !future && eod ? prior?.months?.find(item => String(item.id) === month.id)?.forward : prior?.spot;
   const points = useMemo(() => smilePoints(groups, reference), [groups, reference]);
   const previousPoints = useMemo(() => smilePoints(previousGroups, previousReference), [previousGroups, previousReference]);
   const hasPrevious = previousPoints.some(([, iv]) => iv !== null);
@@ -145,7 +148,7 @@ function MonthChart({ snapshot, rows, previousRows, month, color, basis, compara
 
   useChart(chartRef, chart => {
     const strikeValues = values => groups.map(([strike], i) => [strike, values[i]]);
-    const spotValue = toNumber(spot);
+    const spotValue = toNumber(future ? reference : spot);
     const atMoney = spotValue === null ? undefined : {silent: true, symbol: 'none', label: {show: false},
       lineStyle: {color: '#aeb5bf', type: 'dashed'}, data: [{xAxis: spotValue}]};
     const ivLine = (name, values, color, dashed = false) => {
@@ -214,12 +217,13 @@ function MonthChart({ snapshot, rows, previousRows, month, color, basis, compara
       ],
       series,
     }, true);
-  }, [groups, points, previousPoints, hasPrevious, hasIv, hasHolding, hasOi, showVolume, date, prior, spot]);
+  }, [groups, points, previousPoints, hasPrevious, hasIv, hasHolding, hasOi, showVolume, date, prior, spot, future, reference]);
 
   return <section className="options-month-panel" id={`options-month-${month.id}`}>
     <div className="options-month-heading">
       <h2><ColoredCode code={month.code} color={color} /></h2>
       <span className="options-muted">{formatDte(month)} / <time dateTime={month.expiry}>{formatDate(month.expiry)}</time></span>
+      {future && month.future_close != null && <span className="options-muted">标的 {price(month.future_close)}</span>}
       <button className="options-plain-button" type="button" aria-expanded={open}
         aria-controls={`options-details-${month.id}`} onClick={() => onDetailsChange(open ? null : month.id)}>
         {eod ? '收盘明细' : '截面明细'}
@@ -228,9 +232,9 @@ function MonthChart({ snapshot, rows, previousRows, month, color, basis, compara
     <div className="options-pcr">{pcr.map((value, index) => <Metric key={index} label={(index ? '成交' : '持仓') + ' PCR' + (snapshot.test_only ? ' · 样本' : '')}
       value={formatNumber(value.ratio, 2, false)} hint={value.reason || undefined}/>)}</div>
     {hasIv || hasHolding ? <div className="options-month-chart" ref={chartRef}
-      role="img" aria-label={`${month.code} 隐波、持仓与成交`} /> : <EmptyState title="暂无数据" />}
+      role="img" aria-label={`${month.code} ${hasIv ? '隐波、' : ''}持仓与成交`} /> : <EmptyState title="暂无数据" />}
     <div id={`options-details-${month.id}`} className="options-strike-details" hidden={!open}>
-      {open && <StrikeDetails rows={rows} reference={reference ?? spot} code={month.code} />}
+      {open && <StrikeDetails rows={rows} reference={reference ?? spot} code={month.code} future={future} />}
     </div>
   </section>;
 }
@@ -239,9 +243,10 @@ function OptionsAnalysis({ snapshot, detailsMonth, onDetailsChange }) {
   const {rows, months} = snapshot;
   const [preferredView, setView] = usePreference('options.analysis.view', 'months');
   const eod = snapshot.mode === 'eod';
-  const views = eod ? SURFACE_VIEWS.slice(0, 2) : SURFACE_VIEWS;
+  const future = snapshot.underlying_kind === 'future';
+  const views = future ? SURFACE_VIEWS.slice(0, 1) : eod ? SURFACE_VIEWS.slice(0, 2) : SURFACE_VIEWS;
   const view = !detailsMonth && views.some(([id]) => id === preferredView) ? preferredView : 'months';
-  const needsSurface = eod || view !== 'months';
+  const needsSurface = !future && (eod || view !== 'months');
   const surface = useMemo(() => needsSurface ? surfaceMetrics(rows, months) : NO_ROWS, [needsSurface, rows, months]);
   const [preferredBasis, setBasis] = usePreference('options.holding.basis','daily');
   const basis = eod ? 'daily' : preferredBasis;
@@ -271,15 +276,15 @@ function OptionsAnalysis({ snapshot, detailsMonth, onDetailsChange }) {
     requestAnimationFrame(() => document.getElementById(`options-month-${id}`)?.scrollIntoView());
   }, [setView]);
   return <div className="options-analysis">
-    {eod && <TermOverview surface={surface} previous={snapshot.previous_eod}
+    {eod && !future && <TermOverview surface={surface} previous={snapshot.previous_eod}
       date={snapshot.trade_date} onSelect={scrollToMonth} />}
-    <div className="options-segment options-analysis-tools">
+    {views.length > 1 && <div className="options-segment options-analysis-tools">
       {views.map(([id, label]) =>
         <button key={id} type="button" aria-pressed={view === id} onClick={() => {
           if (id !== 'months') onDetailsChange(null);
           setView(id);
         }}>{label}</button>)}
-    </div>
+    </div>}
     {view === 'months' ? <>
       {!eod && <div className="options-analysis-tools"><label>变化基准<select value={basis} onChange={event => setBasis(event.target.value)}>
         <option value="daily">前一交易日</option><option value="snapshot" disabled={!comparable}>同日上一截面</option>
@@ -299,7 +304,7 @@ function PositionChange({ value }) {
   </td>;
 }
 
-function StrikeDetails({ rows, reference, code }) {
+function StrikeDetails({ rows, reference, code, future }) {
   const [search, setSearch] = useState('');
   const [showAll, setAll] = useState(false);
   const groups = useMemo(() => groupRowsByStrike(rows), [rows]);
@@ -332,8 +337,8 @@ function StrikeDetails({ rows, reference, code }) {
             <th scope="colgroup" colSpan={4}>认沽</th>
           </tr>
           <tr>
-            <th scope="col">持仓</th><th scope="col">日增减</th><th scope="col">IV</th><th scope="col" aria-label="Delta">Δ</th>
-            <th scope="col" aria-label="Delta">Δ</th><th scope="col">IV</th><th scope="col">日增减</th><th scope="col">持仓</th>
+            <th scope="col">持仓</th><th scope="col">日增减</th><th scope="col">{future ? '成交' : 'IV'}</th><th scope="col" aria-label={future ? undefined : 'Delta'}>{future ? '收盘' : 'Δ'}</th>
+            <th scope="col" aria-label={future ? undefined : 'Delta'}>{future ? '收盘' : 'Δ'}</th><th scope="col">{future ? '成交' : 'IV'}</th><th scope="col">日增减</th><th scope="col">持仓</th>
           </tr>
         </thead>
         <tbody>
@@ -342,11 +347,11 @@ function StrikeDetails({ rows, reference, code }) {
             return <tr key={strike}>
               <td>{formatNumber(C?.oi)}</td>
               <PositionChange value={C?.oi_change} />
-              <td>{formatIv(C?.iv)}</td>
-              <td>{formatNumber(C?.delta, 2, false)}</td>
-              <th scope="row" className="options-strike-cell">{formatPrice(strike, 0)}</th>
-              <td>{formatNumber(P?.delta, 2, false)}</td>
-              <td>{formatIv(P?.iv)}</td>
+              <td>{future ? formatNumber(C?.volume) : formatIv(C?.iv)}</td>
+              <td>{future ? price(C?.close) : formatNumber(C?.delta, 2, false)}</td>
+              <th scope="row" className="options-strike-cell">{future ? price(strike) : formatPrice(strike, 0)}</th>
+              <td>{future ? price(P?.close) : formatNumber(P?.delta, 2, false)}</td>
+              <td>{future ? formatNumber(P?.volume) : formatIv(P?.iv)}</td>
               <PositionChange value={P?.oi_change} />
               <td>{formatNumber(P?.oi)}</td>
             </tr>;
@@ -361,7 +366,7 @@ function StrikeDetails({ rows, reference, code }) {
 export default function Options() {
   const [product, setProduct] = useState(() => {
     const requested = new URLSearchParams(location.search).get('product');
-    return Object.hasOwn(OPTION_PRODUCTS, requested) ? requested : 'MO';
+    return Object.hasOwn(PRODUCTS, requested) ? requested : 'MO';
   });
   const [resource, setResource] = useState({});
   const [attempt, setAttempt] = useState(0);
@@ -372,6 +377,14 @@ export default function Options() {
     return params.get('details') ?? (params.get('tab') === 'chain' ? params.get('month') ?? '' : null);
   });
   const jumpToDetails = useRef(detailsMonth !== null);
+  const productStrip = useRef(null);
+
+  useEffect(() => {
+    const strip = productStrip.current;
+    const selected = strip.querySelector('[aria-pressed="true"]').getBoundingClientRect();
+    const bounds = strip.getBoundingClientRect();
+    strip.scrollLeft += Math.max(0, selected.right - bounds.right) + Math.min(0, selected.left - bounds.left);
+  }, [product]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -442,14 +455,14 @@ export default function Options() {
     <div className="options-module board-content">
       <main className="options-main">
         <div className="options-market-tools">
-          <div className="options-months" role="group" aria-label="股指期权品种">
-            {Object.entries(OPTION_PRODUCTS).map(([code, name]) => (
+          <div ref={productStrip} className="options-months options-products" role="group" aria-label="期权品种">
+            {Object.entries(PRODUCTS).map(([code, name]) => (
               <button key={code} type="button" aria-pressed={code === product}
                 className={'options-month' + (code === product ? ' options-month-selected' : '')}
                 onClick={() => selectProduct(code)}>{name}</button>
             ))}
           </div>
-          <strong className="options-index-price">{snapshot ? formatPrice(snapshot.spot) : '—'}</strong>
+          {Object.hasOwn(OPTION_PRODUCTS, product) && <strong className="options-index-price">{snapshot ? formatPrice(snapshot.spot) : '—'}</strong>}
         </div>
         <div aria-busy={status === 'loading'}>{content}</div>
       </main>

@@ -51,7 +51,10 @@ def eod_snapshot(raw, day):
               if date in (day, previous_day)}
     if {symbol for date, symbol in prices if date == day} - {code.split('.')[0] for code in active}:
         raise ValueError('期权日线含未匹配目录的合约')
-    spot = raw['spot'][day]
+    futures = raw.get('futures')
+    is_future = futures is not None
+    spot = None if is_future else raw['spot'][day]
+    futures_close = futures.get(day, {}) if is_future else {}
     months, rows = [], []
     groups = {}
     for code, meta in sorted(active.items()):
@@ -68,25 +71,33 @@ def eod_snapshot(raw, day):
             close, volume, oi = map(number, prices.get((day, symbol), (None, None, None)))
             oi_prev = number(prices.get((previous_day, symbol), (None, None, None))[2])
             strike, cp = meta['strike'], meta['cp']
-            if close and volume:
+            if not is_future and close and volume:
                 pairs.setdefault(strike, {})[cp] = close
             group.append(dict(code=code, month=month_id, strike=strike, cp=cp, expiry=expiry,
                               t=t, multiplier=meta['multiplier'], close=close, volume=volume, oi=oi,
                               oi_prev=oi_prev, oi_change=oi-oi_prev if oi is not None and oi_prev is not None else None))
-        forward = close_forward(pairs, spot, t)
-        for row in group:
-            iv = implied(row['close'], forward, row['strike'], t, row['cp']) if forward and row['close'] and row['volume'] else None
-            row.update(iv=iv, forward=forward, quality='close_iv' if iv else 'close_only')
-            if iv:
-                row.update(greeks(forward, row['strike'], t, iv, row['cp'], row['multiplier']))
+        forward = None if is_future else close_forward(pairs, spot, t)
+        if not is_future:
+            for row in group:
+                iv = implied(row['close'], forward, row['strike'], t, row['cp']) if forward and row['close'] and row['volume'] else None
+                row.update(iv=iv, forward=forward, quality='close_iv' if iv else 'close_only')
+                if iv:
+                    row.update(greeks(forward, row['strike'], t, iv, row['cp'], row['multiplier']))
         rows.extend(group)
-        months.append(dict(id=month_id, code=series, expiry=expiry, calendar_days=days, forward=forward,
+        month = dict(id=month_id, code=series, expiry=expiry, calendar_days=days, forward=forward,
                            trading_days=sum(day < date <= expiry for date in raw['calendar']),
-                           contracts=len(group), quoted=0, priced=sum(row['close'] is not None for row in group)))
-    return signed_snapshot(dict(mode='eod', asof=day+'T15:00:00+08:00', trade_date=day,
-                                spot=spot, source='RDS 日线', test_only=False, months=months, rows=rows,
-                                rates={'risk_free': RATE}, coverage={'contracts':len(rows), 'quoted':0},
-                                warnings=['仅使用有成交的收盘价反解 IV，无买卖盘口']))
+                           contracts=len(group), quoted=0, priced=sum(row['close'] is not None for row in group))
+        if is_future:
+            month['future_close'] = futures_close.get(series)
+        months.append(month)
+    snapshot = dict(mode='eod', asof=day+'T15:00:00+08:00', trade_date=day,
+                    spot=spot, source='RDS 日线', test_only=False, months=months, rows=rows,
+                    coverage={'contracts':len(rows), 'quoted':0})
+    if is_future:
+        snapshot['underlying_kind'] = 'future'
+    else:
+        snapshot.update(rates={'risk_free': RATE}, warnings=['仅使用有成交的收盘价反解 IV，无买卖盘口'])
+    return signed_snapshot(snapshot)
 
 
 def historical_volatility(raw, code, end, window):
@@ -125,9 +136,11 @@ def historical_volatility(raw, code, end, window):
 def normalize_eod(eod):
     current = eod_snapshot(eod, eod['trade_date'])
     previous_day = max((day for day in eod['calendar'] if day < current['trade_date']), default=None)
-    if previous_day in eod['spot'] and any(row[0] == previous_day for row in eod['rows']):
+    if previous_day in eod.get('futures', eod.get('spot', {})) and any(row[0] == previous_day for row in eod['rows']):
         previous = eod_snapshot(eod, previous_day)
-        fields = ('month', 'strike', 'cp', 'iv', 'delta', 'quality', 't', 'close', 'volume')
+        fields = ('month', 'strike', 'cp')
+        if 'futures' not in eod:
+            fields += ('iv', 'delta', 'quality', 't', 'close', 'volume')
         current['previous_eod'] = dict(
             trade_date=previous_day, spot=previous['spot'], months=previous['months'],
             rows=[{field: row.get(field) for field in fields} for row in previous['rows']],
