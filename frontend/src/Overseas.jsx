@@ -124,15 +124,15 @@ function Research({ data, taco }) {
   const evidence = useResource(doc ? API + 'fed/doc/' + doc : '', 0, doc);
   const chart = useRef(null), zoom = useRef(null), chartInstance = useRef(null);
   const all = data.points;
-  const events = (taco ? data.events : data.meetings).filter(event => event.date >= all[0][0] && event.date <= data.date)
-    .map(event => ({ ...event, axisDate: all.find(row => row[0] >= event.date)?.[0] }));
+  const events = (taco ? data.events : data.meetings).filter(event => event.date <= data.date)
+    .map(event => ({ ...event, axisDate: event.date >= all[0][0] ? all.find(row => row[0] >= event.date)?.[0] : null }));
   const selected = all.find(row => row[0] === (locked || hover)) || all.at(-1);
   const change = data.comparison ? data.score - data.comparison[1] : null;
   const maximum = taco ? all.at(-1).slice(2).indexOf(Math.max(...all.at(-1).slice(2))) : -1;
   const toggleLock = day => { if (day) setLocked(value => value === day ? null : day); };
   useChart(chart, instance => {
     chartInstance.current = instance;
-    const config = options(all, events, taco, visibility, locked, instance.getWidth(), range);
+    const config = options(all, events.filter(event=>event.axisDate), taco, visibility, locked, instance.getWidth(), range);
     if (zoom.current) Object.assign(config.dataZoom[0], zoom.current);
     instance.setOption(config, { notMerge: true });
     instance.off('updateAxisPointer');
@@ -216,7 +216,7 @@ function Research({ data, taco }) {
     <section className="overseas-details">
       <h2>{taco ? '政策事件' : '利率决议'}</h2>
       <div className="overseas-events">{events.slice().reverse().map(event => <article key={event.date + (event.id || '')}>
-        <button aria-pressed={locked === event.axisDate} onClick={() => lockEvent(event)}>
+        <button disabled={!event.axisDate} aria-pressed={Boolean(event.axisDate && locked === event.axisDate)} onClick={() => lockEvent(event)}>
           <time dateTime={event.date}>{event.date}</time><span className="event-stage">{taco ? event.stage : event.bp == null ? '决议' : event.bp === 0 ? '维持' : (event.bp > 0 ? '+' : '') + event.bp + ' bp'}</span>
           <strong>{taco ? event.title : event.range ? '联邦基金利率 ' + event.range.map(x => x.toFixed(2) + '%').join('–') : event.title}</strong>
           <small>{taco ? '事件前总分 ' + number(event.pre_event_score) + (event.pre_event_date ? '（' + event.pre_event_date.slice(5) + (event.rebuilt ? ' 回算' : '') + '）' : '') : event.dissents ? '异议 ' + event.dissents : ''}</small>
