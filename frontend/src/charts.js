@@ -45,12 +45,14 @@ export function RefreshButton({busy=false, onClick, type='button'}) {
     createElement('span', {'aria-hidden':true}, busy ? '◌' : '↻'), busy ? '更新中' : '刷新');
 }
 
-export function ChartFrame({children}) {
+export function ChartFrame({heading, controls, children}) {
   const ref=useRef(), [expanded,setExpanded]=useState(false), [error,setError]=useState('');
   useEffect(()=>{const change=()=>setExpanded(document.fullscreenElement===ref.current);document.addEventListener('fullscreenchange',change);return()=>document.removeEventListener('fullscreenchange',change);},[]);
   const toggle=async()=>{try{setError('');if(expanded)await document.exitFullscreen();else await ref.current.requestFullscreen();}catch{setError('此浏览器不支持图表全屏，可使用图内缩放。');}};
   return createElement('div',{className:'research-chart-frame',ref},
-    createElement('button',{type:'button',className:'research-chart-expand',onClick:toggle,'aria-label':expanded?'还原图表':'放大图表'},expanded?'还原 ↙':'放大 ↗'),
+    createElement('div',{className:'research-chart-header'},heading,
+      createElement('button',{type:'button',className:'research-chart-expand',onClick:toggle,'aria-label':expanded?'还原图表':'放大图表'},expanded?'还原 ↙':'放大 ↗')),
+    controls&&createElement('div',{className:'research-chart-toolbar'},controls),
     error&&createElement('p',{role:'status'},error),children);
 }
 

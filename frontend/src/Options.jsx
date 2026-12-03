@@ -1,6 +1,6 @@
 import { conditionalFetch as fetch } from './transport.js';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useChart, Metric, usePreference, formatPrice as price } from './charts.js';
+import { ChartFrame, useChart, Metric, usePreference, formatPrice as price } from './charts.js';
 import './options.css';
 import SurfaceComparison, { ColoredCode, MONTH_COLORS, TermOverview } from './SurfaceComparison.jsx';
 import { surfaceMetrics } from './surfaceMetrics.js';
@@ -222,7 +222,7 @@ function MonthChart({ snapshot, rows, previousRows, month, color, basis, compara
 
   return <section className="options-month-panel" id={`options-month-${month.id}`}>
     <div className="options-month-heading">
-      <h2><ColoredCode code={month.code} color={color} /></h2>
+      <h2 className="panel-title"><ColoredCode code={month.code} color={color} /></h2>
       <span className="options-muted">{formatDte(month)} / <time dateTime={month.expiry}>{formatDate(month.expiry)}</time></span>
       {future && (reference ?? month.future_close) != null && <span className="options-muted">
         {reference == null ? '标的' : '期货结算'} {price(reference ?? month.future_close)}</span>}
@@ -233,8 +233,8 @@ function MonthChart({ snapshot, rows, previousRows, month, color, basis, compara
     </div>
     <div className="options-pcr">{pcr.map((value, index) => <Metric key={index} label={(index ? '成交' : '持仓') + ' PCR' + (snapshot.test_only ? ' · 样本' : '')}
       value={formatNumber(value.ratio, 2, false)} hint={value.reason || undefined}/>)}</div>
-    {hasIv || hasHolding ? <div className="options-month-chart" ref={chartRef}
-      role="img" aria-label={`${month.code} ${hasIv ? '隐波、' : ''}持仓与成交`} /> : <EmptyState title="暂无数据" />}
+    {hasIv || hasHolding ? <ChartFrame><div className="options-month-chart" ref={chartRef}
+      role="img" aria-label={`${month.code} ${hasIv ? '隐波、' : ''}持仓与成交`} /></ChartFrame> : <EmptyState title="暂无数据" />}
     <div id={`options-details-${month.id}`} className="options-strike-details" hidden={!open}>
       {open && <StrikeDetails rows={rows} reference={future ? month.future_close : reference ?? spot} code={month.code} future={future} />}
     </div>
@@ -330,13 +330,13 @@ function StrikeDetails({ rows, reference, code, future }) {
             onClick={() => { setSearch(''); setAll(all); }}>{label}</button>)}
       </div>
     </div>
-    <div className="options-detail-scroll" role="region" tabIndex={0} aria-label={`${code} 行权价明细`}>
-      <table className="options-detail-table">
+    <div className="research-table-scroll options-detail-scroll" role="region" tabIndex={0} aria-label={`${code} 行权价明细`}>
+      <table className="research-table research-table-compact options-detail-table">
         <colgroup span={4} /><colgroup span={1} /><colgroup span={4} />
         <thead>
           <tr>
             <th scope="colgroup" colSpan={4}>认购</th>
-            <th scope="col" rowSpan={2} aria-sort="descending" className="options-strike-cell">行权价</th>
+            <th scope="col" rowSpan={2} aria-sort="descending" className="research-table-anchor">行权价</th>
             <th scope="colgroup" colSpan={4}>认沽</th>
           </tr>
           <tr>
@@ -352,7 +352,7 @@ function StrikeDetails({ rows, reference, code, future }) {
               <PositionChange value={C?.oi_change} />
               <td>{future ? formatNumber(C?.volume) : formatIv(C?.iv)}</td>
               <td>{future ? price(C?.close) : formatNumber(C?.delta, 2, false)}</td>
-              <th scope="row" className="options-strike-cell">{future ? price(strike) : formatPrice(strike, 0)}</th>
+              <th scope="row" className="research-table-anchor">{future ? price(strike) : formatPrice(strike, 0)}</th>
               <td>{future ? price(P?.close) : formatNumber(P?.delta, 2, false)}</td>
               <td>{future ? formatNumber(P?.volume) : formatIv(P?.iv)}</td>
               <PositionChange value={P?.oi_change} />

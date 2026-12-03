@@ -610,7 +610,7 @@ function PanelHeader({ title, subtitle, action }: { title: string; subtitle?: st
   return (
     <div className={styles.panelHeader}>
       <div>
-        <h3>{title}</h3>
+        <h3 className="section-title">{title}</h3>
         {subtitle && <p>{subtitle}</p>}
       </div>
       {action}
@@ -721,7 +721,7 @@ function NetPositionPanel({ rows, onSeat, onTag }: { rows: NetPositionRow[]; onS
 function SignalRibbon({ counts }: { counts: DashboardSnapshot["overview"]["signalCounts"] }) {
   return (
     <section className={styles.signalRibbon} aria-label="所选交易日信号计数" style={{ "--signal-count": counts.length } as CSSProperties}>
-      <h3 className={styles.signalRibbonIntro}>异动概览</h3>
+      <h3 className={`${styles.signalRibbonIntro} section-title`}>异动概览</h3>
       {counts.map((item) => (
         <div className={styles.signalCount} key={item.label}>
           <span className={`${styles.signalCountDot} ${toneClasses[item.tone]}`} aria-hidden="true" />
@@ -747,8 +747,8 @@ function SeatRankingPanel({
   return (
     <section className={styles.panel}>
       <PanelHeader title={title} />
-      <div className={styles.rankingScroll} tabIndex={0} aria-label={`${title}可滚动列表`}>
-        <table className={styles.rankingTable}>
+      <div className={`research-table-scroll ${styles.rankingScroll}`} role="region" tabIndex={0} aria-label={`${title}可滚动列表`}>
+        <table className={`research-table ${styles.rankingTable}`}>
           <thead><tr><th>#</th><th>席位</th><th data-tooltip="披露持仓（手）">持仓</th><th data-tooltip="较前日增减（手）">日变动</th><th data-tooltip="持仓 ÷ 同侧披露合计">占比</th><th>特点</th></tr></thead>
           <tbody>
             {rows.map((row) => (
@@ -785,8 +785,8 @@ function AnomalyTable({ rows, scope, onSeat, onTag }: { rows: AnomalyRow[]; scop
   return (
     <section className={styles.panel}>
       <PanelHeader title="席位异动" action={<div className={styles.tableControls}><span className={styles.rangeLabel}>范围：{scopeLabels[scope]}</span><select aria-label="筛选异动严重度" value={severity} onChange={(event) => setSeverity(event.target.value as typeof severity)}><option value="all">全部严重度</option><option value="high">高</option><option value="medium">中</option><option value="low">低</option></select></div>} />
-      <div className={styles.anomalyTableWrap} ref={scrollRef} tabIndex={0} aria-label="席位异动可滚动列表">
-        <table className={styles.anomalyTable}>
+      <div className={`research-table-scroll ${styles.anomalyTableWrap}`} role="region" ref={scrollRef} tabIndex={0} aria-label="席位异动可滚动列表">
+        <table className={`research-table ${styles.anomalyTable}`}>
           <thead><tr><th>类型</th><th>严重度</th><th>席位</th><th>品种</th><th>详情</th><th>指标</th><th>时间</th></tr></thead>
           <tbody>
             {filteredRows.length === 0 ? <tr><td colSpan={7}><InlineEmpty label="当前筛选下暂无异动" /></td></tr> : filteredRows.map((row) => (
@@ -1037,8 +1037,8 @@ function ValidationTable({ rows }: { rows: ValidationRuleRow[] }) {
   const multipleProducts = new Set(rows.map((row) => row.productCode)).size > 1;
   return (
     <section className={styles.panel}>
-      <div className={styles.validationTableWrap} tabIndex={0} aria-label="历史对照表，可滚动">
-        <table className={styles.validationTable}>
+      <div className={`research-table-scroll ${styles.validationTableWrap}`} role="region" tabIndex={0} aria-label="历史对照表，可滚动">
+        <table className={`research-table ${styles.validationTable}`}>
           <thead><tr><th>因子</th><th data-tooltip="后N个行情观测；缺数会延长日历跨度。">后续窗口</th><th data-tooltip="同档均值：期末收盘 ÷ 样本日收盘 − 1">平均涨跌</th><th data-tooltip="同档涨跌幅中位数">中位涨跌</th><th data-tooltip="涨幅>0的样本占比，非策略胜率">上涨比例</th><th data-tooltip="完整观测数；窗口可重叠">样本</th></tr></thead>
           <tbody>
             {rows.length === 0 ? <tr><td colSpan={6}><InlineEmpty label="暂无历史对照数据" /></td></tr> : orderedRows.map((row) => (

@@ -56,7 +56,7 @@
   margin: 0;
 }
 
-.dashboard table{
+.dashboard table:not(.research-table){
   border-collapse: collapse;
   width: 100%;
 }
@@ -234,9 +234,7 @@
   margin-left: auto;
 }
 
-.viewPanel{
-  margin-top: 24px;
-}
+.viewPanel{ margin-top: var(--section-gap); }
 
 .pageStack{
   display: grid;
@@ -330,15 +328,6 @@
   min-height: 64px;
   padding: 15px var(--panel-inset);
   gap: 16px;
-}
-
-.panelHeader h3, .signalRibbonIntro{
-
-  color: var(--text);
-  font-family: inherit;
-  font-size: var(--section-title-size);
-  font-weight: 500;
-  letter-spacing: -0.2px; line-height: 1.6;
 }
 
 .panelHeader p{

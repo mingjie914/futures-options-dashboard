@@ -39,7 +39,7 @@ function StockBondObserve() {
   const strong=rows.filter(p=>bondExtreme(p)>0).length,weak=rows.filter(p=>bondExtreme(p)<0).length,correlation=latest?.negative_correlation==null?null:-latest.negative_correlation;
   useEffect(()=>{rememberProduct(product);history.replaceState({},'',location.pathname+'?'+new URLSearchParams({product,bond,...(end?{end}:{})}));},[product,bond,end]);
   return <main className="board-content observation-page" aria-busy={busy}>
-    <div className="observation-heading"><h1>国债强弱</h1></div>
+    <div className="board-heading"><h1>国债强弱</h1></div>
     <div className="filters observation-controls">
       <select aria-label="股指期货" value={product} onChange={e=>setProduct(e.target.value)}>{Object.entries(products).map(([p,name])=><option key={p} value={p}>{p}/{name}</option>)}</select>
       <select aria-label="国债期货" value={bond} onChange={e=>setBond(e.target.value)}>{Object.entries(bonds).map(([p,name])=><option key={p} value={p}>{p}/{name}</option>)}</select>
@@ -47,13 +47,13 @@ function StockBondObserve() {
       <RefreshButton busy={busy} onClick={()=>refresh(revision+1)}/>
     </div>
     {error?<p role="alert">{error}</p>:!data?<p role="status">读取股债日线…</p>:!rows.length?<p>{data.missing||'暂无数据'}</p>:<>
-      <div className="observation-section-heading">
+      <div className="board-section-heading">
         <Metric label="国债20日涨幅" value={format(latest?.bond_return20,true)}/>
         <Metric label="历史分位" value={format(latest?.bond_percentile==null?null:latest.bond_percentile/100,true)}/>
         <Metric label="20日相关" value={format(correlation,false,false)}/>
       </div>
-      <section className="observation-price"><div className="observation-section-heading"><h2>{data.product} 走势与国债强弱</h2><span className="observation-event-count">偏强{strong}日 · 偏弱{weak}日</span></div><ObservationChart rows={rows} field="stock_close" label="股指主力收盘" zoomGroup={zoomGroup}/></section>
-      <section className="observation-price"><div className="observation-section-heading"><h2>{data.bond} 国债20日涨跌幅</h2></div><ObservationChart rows={rows} field="bond_return20" label="20日涨跌幅" percent zoomGroup={zoomGroup}/></section>
+      <section className="observation-price"><div className="board-section-heading"><h2 className="section-title">{data.product} 走势与国债强弱</h2><span className="observation-event-count">偏强{strong}日 · 偏弱{weak}日</span></div><ObservationChart rows={rows} field="stock_close" label="股指主力收盘" zoomGroup={zoomGroup}/></section>
+      <section className="observation-price"><div className="board-section-heading"><h2 className="section-title">{data.bond} 国债20日涨跌幅</h2></div><ObservationChart rows={rows} field="bond_return20" label="20日涨跌幅" percent zoomGroup={zoomGroup}/></section>
     </>}
     {data?.missing&&<p className="sub">{data.missing}</p>}
   </main>;
@@ -113,7 +113,7 @@ export function ComparisonObserve() {
   const {data,error,busy}=useResource('/api/futures/v1/observation/context?view=compare'+(end?'&end='+end:''),revision);
   const result=useMemo(()=>comparisonView(data),[data]);
   return <main className="board-content observation-page" aria-busy={busy}>
-    <div className="observation-heading"><h1>沪深300与债基</h1></div>
+    <div className="board-heading"><h1>沪深300与债基</h1></div>
     <div className="filters observation-controls"><input aria-label="观察日" type="date" value={end||result.end||''} onChange={e=>setEnd(e.target.value)}/><RefreshButton busy={busy} onClick={()=>refresh(revision+1)}/></div>
     {error?<p role="alert">{error}</p>:!data?<p role="status">读取股债数据…</p>:!result.series.length?<p>{data.missing||'暂无共同有效区间'}</p>:<section><ContextChart data={result} lines={result.lines} dualAxis height={420} label="沪深300全收益与中证非纯债基走势"/></section>}
   </main>;
@@ -140,13 +140,13 @@ function CycleObserve() {
   const zoomGroup=useMemo(()=>Object.assign(new Set(),{byDate:true}),[index,end]);
   useEffect(()=>{const q=new URLSearchParams(location.search);end?q.set('end',end):q.delete('end');history.replaceState({},'',location.pathname+'?'+q);},[end]);
   return <main className="board-content observation-page" aria-busy={busy}>
-    <div className="observation-heading"><h1>市场周期</h1></div>
+    <div className="board-heading"><h1>市场周期</h1></div>
     <div className="filters observation-controls">{<select aria-label="观察指数" value={index} onChange={e=>setIndex(e.target.value)}>{Object.entries(indices).map(([code,name])=><option key={code} value={code}>{name}</option>)}</select>}<input aria-label="观察日" type="date" value={end||data?.series?.at(-1)?.trade_date||''} onChange={e=>setEnd(e.target.value)}/><RefreshButton busy={busy} onClick={()=>refresh(revision+1)}/></div>
     {error?<p role="alert">{error}</p>:!data?<p role="status">读取研究数据…</p>:!data.series?.length?<p>{data.missing||'暂无数据'}</p>:<>
       {data.current&&<div className="observation-status"><div><strong>{data.current.direction>0?(data.current.drawdown<0?'回撤中':'阶段高位'):(data.current.rebound>0?'反弹中':'阶段低位')}</strong><span>20%口径：{data.current.direction>0?'上行阶段':'下行阶段'} · {data.current.as_of}</span></div><div><strong>{format(data.current.drawdown,true)}</strong><span>较阶段高点 {data.current.peak_date}</span></div><div><strong>{format(data.current.rebound,true)}</strong><span>较阶段低点 {data.current.low_date}</span></div></div>}
-      <section><div className="observation-section-heading"><h2>{indices[data?.index||index]}历史周期</h2><span className="observation-event-count">上涨对数压缩、下跌百分比</span></div><ContextChart data={data} cycle zoomGroup={zoomGroup}/></section>
-      {data.valuation?.latest?<section><div className="filters observation-controls observation-section-heading"><h2>{indices[data.index]}估值参考</h2><select aria-label="估值统计样本" value={years} onChange={e=>setYears(Number(e.target.value))}><option value={10}>近10年样本</option><option value={0}>全历史样本</option></select></div>
-        <div className="observation-section-heading valuation-metrics"><Metric label={data.valuation.metric==='pb'?'PB':'PE(TTM)'} value={format(data.valuation.latest.value,false,false)} hint={data.valuation.percentile==null?undefined:'样本分位 '+format(data.valuation.percentile/100,true)}/><Metric label={'深估'+(data.valuation.metric==='pb'?'PB':'PE')} value={format(data.valuation.deep,false,false)} hint="低点中位数 ×90%（试验口径）。"/><Metric label={'低估'+(data.valuation.metric==='pb'?'PB':'PE')} value={format(data.valuation.lower,false,false)} hint={data.valuation.samples.length+'个30%确认低点中位数 ×110%（回溯）。'}/><Metric label={'高估'+(data.valuation.metric==='pb'?'PB':'PE')} value={format(data.valuation.upper,false,false)} hint={data.valuation.history_start+'—'+data.valuation.history_end+' · '+data.valuation.quantile*100+'%分位'}/></div>
+      <section><div className="board-section-heading"><h2 className="section-title">{indices[data?.index||index]}历史周期</h2><span className="observation-event-count">上涨对数压缩、下跌百分比</span></div><ContextChart data={data} cycle zoomGroup={zoomGroup}/></section>
+      {data.valuation?.latest?<section><div className="filters observation-controls board-section-heading"><h2 className="section-title">{indices[data.index]}估值参考</h2><select aria-label="估值统计样本" value={years} onChange={e=>setYears(Number(e.target.value))}><option value={10}>近10年样本</option><option value={0}>全历史样本</option></select></div>
+        <div className="board-section-heading valuation-metrics"><Metric label={data.valuation.metric==='pb'?'PB':'PE(TTM)'} value={format(data.valuation.latest.value,false,false)} hint={data.valuation.percentile==null?undefined:'样本分位 '+format(data.valuation.percentile/100,true)}/><Metric label={'深估'+(data.valuation.metric==='pb'?'PB':'PE')} value={format(data.valuation.deep,false,false)} hint="低点中位数 ×90%（试验口径）。"/><Metric label={'低估'+(data.valuation.metric==='pb'?'PB':'PE')} value={format(data.valuation.lower,false,false)} hint={data.valuation.samples.length+'个30%确认低点中位数 ×110%（回溯）。'}/><Metric label={'高估'+(data.valuation.metric==='pb'?'PB':'PE')} value={format(data.valuation.upper,false,false)} hint={data.valuation.history_start+'—'+data.valuation.history_end+' · '+data.valuation.quantile*100+'%分位'}/></div>
         <ContextChart data={valuation} lines={valuationLines} label="指数点位与估值参考" height={460} zoomGroup={zoomGroup}/></section>:<p className="sub">暂无估值数据</p>}
     </>}
   </main>;
@@ -179,14 +179,14 @@ function FundsObserve() {
   const {flow,monthly,allocation:scale}=useMemo(()=>fundsView(data,allocation),[data,allocation]),last=flow?.series?.at(-1),ratio=scale?.series?.findLast(p=>Number.isFinite(p.ratio));
   useEffect(()=>{saveEnd(end);const q=new URLSearchParams(location.search);q.delete('fund_view');end?q.set('end',end):q.delete('end');history.replaceState({},'',location.pathname+'?'+q);},[end]);
   return <main className="board-content observation-page" aria-busy={busy||allocationBusy}>
-    <div className="observation-heading"><h1>ETF资金</h1></div>
+    <div className="board-heading"><h1>ETF资金</h1></div>
     <div className="filters observation-controls"><input aria-label="观察日" type="date" value={end||last?.trade_date||ratio?.trade_date||''} onChange={e=>setEnd(e.target.value)}/><RefreshButton busy={busy||allocationBusy} onClick={()=>refresh(revision+1)}/></div>
-    {allocationError?<p role="alert">{allocationError}</p>:!allocation?<p role="status">读取规模占比…</p>:!ratio?<p>{allocation.missing||'暂无规模占比数据'}</p>:<section><div className="observation-section-heading"><h2>头部沪深300ETF规模占比</h2><span className="observation-event-count">{ratio.trade_date}</span></div><div className="observation-section-heading"><Metric label="规模占比" value={format(ratio.ratio,true)}/></div><ContextChart data={scale} label="沪深300ETF规模占比"/></section>}
+    {allocationError?<p role="alert">{allocationError}</p>:!allocation?<p role="status">读取规模占比…</p>:!ratio?<p>{allocation.missing||'暂无规模占比数据'}</p>:<section><div className="board-section-heading"><h2 className="section-title">头部沪深300ETF规模占比</h2><span className="observation-event-count">{ratio.trade_date}</span></div><div className="board-section-heading"><Metric label="规模占比" value={format(ratio.ratio,true)}/></div><ContextChart data={scale} label="沪深300ETF规模占比"/></section>}
     {error?<p role="alert">{error}</p>:!data?<p role="status">读取资金数据…</p>:!last?<p>{data.missing||'暂无数据'}</p>:<>
-      <section><div className="observation-section-heading"><h2>累计净申赎估算 / 亿元{data.meta?.currency_assumed?'（人民币假设）':''}</h2><span className="observation-event-count">已纳入{data.coverage?.included_flow??data.funds.length}只</span></div>
-      <div className="observation-section-heading">{Object.entries(flowGroups).filter(([key])=>data.funds.some(f=>f.group===key)).map(([key,name])=><Metric key={key} label={name+'ETF'} value={format(last[key])} hint="自样本起点累计的已观测净申购估算。"/>)}</div>
+      <section><div className="board-section-heading"><h2 className="section-title">累计净申赎估算 / 亿元{data.meta?.currency_assumed?'（人民币假设）':''}</h2><span className="observation-event-count">已纳入{data.coverage?.included_flow??data.funds.length}只</span></div>
+      <div className="board-section-heading">{Object.entries(flowGroups).filter(([key])=>data.funds.some(f=>f.group===key)).map(([key,name])=><Metric key={key} label={name+'ETF'} value={format(last[key])} hint="自样本起点累计的已观测净申购估算。"/>)}</div>
       <ContextChart data={flow} flow label="ETF累计净申赎估算"/></section>
-      <section><div className="observation-section-heading"><h2>月度净申赎 / 亿元</h2><span className="observation-event-count">末月截至 {last.trade_date}</span></div><ContextChart data={monthly} flow monthly label="ETF月度净申赎估算"/></section>
+      <section><div className="board-section-heading"><h2 className="section-title">月度净申赎 / 亿元</h2><span className="observation-event-count">末月截至 {last.trade_date}</span></div><ContextChart data={monthly} flow monthly label="ETF月度净申赎估算"/></section>
     </>}
   </main>;
 }

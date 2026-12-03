@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Metric, useChart, useResource } from './charts.js';
+import { ChartFrame, Metric, useChart, useResource } from './charts.js';
 import './overseas.css';
 
 const API = '/api/futures/v1/observation/macro/';
@@ -256,11 +256,12 @@ function Research({ data, taco }) {
   };
   const legend = taco ? TACO_FIELDS.map(([name, color]) => [name, name, color]) : [['rate', '2年期美债', '#c49a52']];
   return <>
-    <header className="observation-heading overseas-heading">
+    <ChartFrame heading={<div>
+    <header className="board-heading overseas-heading">
       <div><h1>{taco ? '特朗普压力指数' : '美联储鹰鸽指数'}</h1>{data.preview && <p className="sub">复核候选</p>}</div>
       <div className="sub"><time dateTime={data.date}>{data.date} 美东</time>{!taco && data.next_meeting && <p>下次 FOMC {data.next_meeting.slice(5)}</p>}</div>
     </header>
-    <div className="observation-section-heading overseas-metrics">
+    <div className="board-section-heading overseas-metrics">
       <div className="overseas-main-value"><strong>{number(data.score, !taco)}</strong><span className={direction(taco ? data.score - 50 : data.score)}>
         {taco ? data.score >= 65 ? '偏高压力' : data.score <= 35 ? '偏低压力' : '中性' : data.score > 0 ? '偏鹰' : data.score < 0 ? '偏鸽' : '中性'}
       </span></div>
@@ -268,7 +269,7 @@ function Research({ data, taco }) {
       <Metric label={taco ? '最大贡献项' : '票委覆盖'} value={taco
         ? `${TACO_FIELDS[maximum][0]} ${number(all.at(-1)[maximum + 2], true)}`
         : `${data.coverage.voters_with_scores}/${data.coverage.voters}`} />
-    </div>
+    </div></div>} controls={
     <div className="overseas-controls">
       <div className="overseas-legend" aria-label="图例">
         <span><i style={{ '--mark': BLUE }} className="overseas-line" />{taco ? '总分' : '综合'}</span>
@@ -282,10 +283,10 @@ function Research({ data, taco }) {
           if (range === days) chartInstance.current?.dispatchAction({type:'dataZoom',startValue:Math.max(0,all.length-days),endValue:all.length-1});
           zoom.current = null; setRange(days); setLocked(null); setHover(null);
         }}>{text}</button>)}</div>
-    </div>
+    </div>}>
     <div ref={chart} className="overseas-chart" tabIndex={0} onKeyDown={keyboard} role="img"
       aria-label={taco ? '压力总分与分项贡献，方向键查看日期，Esc 解除锁定' : '鹰鸽综合指数与利率决议，方向键查看日期，Esc 解除锁定'} />
-    <div className={'overseas-readout' + (locked ? ' locked' : '')}>
+    <div className={'research-chart-reading overseas-readout' + (locked ? ' locked' : '')}>
       <time dateTime={selected[0]}>{selected[0]}</time><strong>{number(selected[1], !taco)}</strong>
       {taco ? selected[1] == null ? <span>当日缺值</span>
         : TACO_FIELDS.map(([name, color], i) => <span key={name}><i style={{ '--mark': color }} />{name} {number(selected[i + 2], true)}</span>)
@@ -293,15 +294,16 @@ function Research({ data, taco }) {
       {rotation && <span>票委轮值切换 · {rotation.rotation_date.slice(5)}</span>}
       {locked && <button onClick={() => { setLocked(null); setHover(null); }}>解除锁定</button>}
     </div>
+    </ChartFrame>
     {!taco && <section className="overseas-details">
-      <h2>官员立场</h2>
+      <h2 className="section-title">官员立场</h2>
       <div className="overseas-members">{data.members.toSorted((a, b) => b[1] - a[1]).map(([name, score, id]) => <button key={name}
         disabled={!id} aria-expanded={doc != null && doc === id} onClick={() => setDoc(doc === id ? null : id)}>{name} <strong className={direction(score)}>{number(score, true)}</strong></button>)}</div>
       {doc && <aside className="overseas-doc">{evidence.data ? <><a href={evidence.data.url} target="_blank" rel="noreferrer">{evidence.data.date} · {evidence.data.title} ↗</a>
         {evidence.data.evidence.map(line => <blockquote key={line}>{line}</blockquote>)}</> : <p role="status">{evidence.error || '读取原文证据…'}</p>}</aside>}
     </section>}
     <details className="overseas-details">
-      <summary>{taco ? '政策事件' : '利率决议'}</summary>
+      <summary className="section-title">{taco ? '政策事件' : '利率决议'}</summary>
       <div className="overseas-events">{events.slice().reverse().map(event => <article key={event.date + (event.id || '')}>
         <button disabled={!event.axisDate} aria-pressed={Boolean(event.axisDate && locked === event.axisDate)} onClick={() => lockEvent(event)}>
           <time dateTime={event.date}>{event.date}</time><span className="event-stage">{taco ? event.stage : event.bp == null ? '决议' : event.bp === 0 ? '维持' : (event.bp > 0 ? '+' : '') + event.bp + ' bp'}</span>

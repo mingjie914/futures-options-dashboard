@@ -1,5 +1,5 @@
 import { useMemo, useRef } from 'react';
-import { useChart, usePreference, axisTooltip } from './charts.js';
+import { ChartFrame, useChart, usePreference, axisTooltip } from './charts.js';
 import { surfaceMetrics } from './surfaceMetrics.js';
 import { OPTION_IV_CURVE } from './holdings.js';
 
@@ -52,15 +52,15 @@ export function TermOverview({ surface, previous, date, onSelect, settlement = f
   }, [data, date, diff, previous, onSelect, settlement]);
   return <section className="options-surface options-term">
     <div className="options-heading">
-      <h2>{settlement ? '结算 IV 期限结构' : '隐波期限结构'}</h2>
+      <h2 className="section-title">{settlement ? '结算 IV 期限结构' : '隐波期限结构'}</h2>
       {previous && <button className="options-plain-button options-term-toggle" type="button"
         aria-pressed={diff} onClick={() => setMode(diff ? 'levels' : 'change')}>日变动</button>}
     </div>
     <div className="options-term-grid">
       {data.some(row => Number.isFinite(diff ? row.ivChange : row.iv)) ?
-        <div ref={chartRef} className="options-term-chart" role="img" aria-label={diff ? '各月平值隐波日变动' : '平值隐波期限对照'}/> :
+        <ChartFrame><div ref={chartRef} className="options-term-chart" role="img" aria-label={diff ? '各月平值隐波日变动' : '平值隐波期限对照'}/></ChartFrame> :
         <p className="options-note">暂无有效{diff ? '日变动' : '平值隐波'}</p>}
-      <table className="options-mini-table options-term-table">
+      <table className="research-table research-table-compact options-term-table">
         <thead><tr><th scope="col">到期月</th><th scope="col">平值 IV</th><th scope="col">日变动</th>
           {!settlement && <><th scope="col">25Δ 偏度</th><th scope="col">日变动</th></>}</tr></thead>
         <tbody>{data.map(row => <tr key={row.id}>
@@ -103,10 +103,10 @@ export default function SurfaceComparison({ data, metric }) {
         </button>;
       })}
     </div>
-    <div ref={chartRef} className="options-vol-chart" role="img" aria-label="跨月波动率比较图" />
+    <ChartFrame><div ref={chartRef} className="options-vol-chart" role="img" aria-label="跨月波动率比较图" /></ChartFrame>
     {visible.length > 0 && visible.every(month => month.forward === null) && <p className="options-note">缺少有效远期</p>}
-    <div className="options-mini-table-wrap" tabIndex={0} role="region" aria-label="跨月波动率比较表，可横向滚动">
-      <table className="options-mini-table">
+    <div className="research-table-scroll" tabIndex={0} role="region" aria-label="跨月波动率比较表，可横向滚动">
+      <table className="research-table research-table-compact">
         <thead><tr>
           <th>月份</th><th>截面剩余日历 / 交易日</th><th>隐含远期 F</th><th>ATM IV</th>
           <th>Call 25Δ IV</th><th>Put 25Δ IV</th><th>25Δ偏度 pp</th>

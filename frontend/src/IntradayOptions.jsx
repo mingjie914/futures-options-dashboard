@@ -30,7 +30,7 @@ const IntradayTime=memo(function IntradayTime({data,previousClose}) {
       }),...(volume?[{id:'future_volume',name:'成交量',type:'bar',xAxisIndex:1,yAxisIndex:2,barWidth:'65%',silent:true,data:rows.map((row,i)=>({value:[row.time,Number.isFinite(row.future_volume)&&row.future_volume>=0?row.future_volume:null],itemStyle:{color:!Number.isFinite(row.future_last)||!Number.isFinite(rows[i-1]?.future_last)?'#aeb5bf80':row.future_last>=rows[i-1].future_last?'#bd514d80':'#27857080'}}))}]:[])]
     },{replaceMerge:['series','visualMap','grid','xAxis','yAxis'],lazyUpdate:true});
   },[data,previousClose]);
-  return <section><div className="observation-section-heading"><h3>分时</h3></div><ChartFrame>{ready?<div ref={ref} style={{height:320}} role="img" aria-label="期权日内价格与平值隐波"/>:<p className="sub" style={{height:320,margin:0}}>等待分时数据</p>}</ChartFrame></section>;
+  return <section><ChartFrame heading={<h3 className="panel-title">分时</h3>}>{ready?<div ref={ref} style={{height:320}} role="img" aria-label="期权日内价格与平值隐波"/>:<p className="sub" style={{height:320,margin:0}}>等待分时数据</p>}</ChartFrame></section>;
 });
 
 export default memo(function IntradayOptions({catalog,quotes,series,intraday}) {
@@ -52,5 +52,5 @@ export default memo(function IntradayOptions({catalog,quotes,series,intraday}) {
     },{replaceMerge:['series'],lazyUpdate:true});
   },[catalog,series,spot,...rows.flatMap(r=>[r.strike,r.C?.iv,r.C?.oi,r.P?.iv,r.P?.oi])]);
   const ready=rows.some(r=>['C','P'].some(cp=>Number.isFinite(r[cp]?.iv)||Number.isFinite(r[cp]?.oi)));
-  return <section className="intraday-option-group"><div className="intraday-product-heading"><h2>{series}</h2><span className="sub">{Number.isInteger(meta?.trading_dte)&&meta.trading_dte>=0?meta.trading_dte:'—'} DTE / {meta?.last_trade_date||'—'}</span></div><div className="intraday-options"><IntradayTime data={intraday} previousClose={quotes.get(intraday?.future_code)?.prev_close}/><section><div className="observation-section-heading"><h3>波动率与持仓</h3></div><ChartFrame>{ready?<div ref={ref} style={{height:320,overflow:'hidden'}} role="img" aria-label="期权隐含波动率与持仓量"/>:<p className="sub" style={{height:320,margin:0}}>等待报价</p>}</ChartFrame></section></div></section>;
+  return <section className="intraday-option-group"><div className="intraday-product-heading"><h2 className="panel-title">{series}</h2><span className="sub">{Number.isInteger(meta?.trading_dte)&&meta.trading_dte>=0?meta.trading_dte:'—'} DTE / {meta?.last_trade_date||'—'}</span></div><div className="intraday-options"><IntradayTime data={intraday} previousClose={quotes.get(intraday?.future_code)?.prev_close}/><section><ChartFrame heading={<h3 className="panel-title">波动率与持仓</h3>}>{ready?<div ref={ref} style={{height:320,overflow:'hidden'}} role="img" aria-label="期权隐含波动率与持仓量"/>:<p className="sub" style={{height:320,margin:0}}>等待报价</p>}</ChartFrame></section></div></section>;
 });
