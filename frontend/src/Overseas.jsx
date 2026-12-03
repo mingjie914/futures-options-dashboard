@@ -97,6 +97,7 @@ function options(rows, events, taco, visibility, locked, width, range, visibleRa
   const fedTickMonths = longFedRange ? compactFed ? 6 : 3 : 1;
   const firstTickMonth = range === Infinity ? Number(dates[0].slice(5,7)) : 1;
   const dateLabel = day => {
+    if (range === Infinity && day === dates[0]) return day.slice(2).replaceAll('-', '/');
     if (!taco) {
       const month = Number(day.slice(5,7));
       return monthStarts.has(day) && (month - firstTickMonth) % fedTickMonths === 0 ? day.slice(2,7).replace('-', '/') : '';
@@ -145,7 +146,7 @@ function options(rows, events, taco, visibility, locked, width, range, visibleRa
       symbolRotate: e.bp < 0 ? 180 : 0, symbolSize: taco && relief || directional ? 8 : 5, itemStyle: { color },
       label: { show: Boolean(label), position: 'bottom', formatter: label, color, fontSize: 10, distance: 3 } };
   });
-  const xAxis = { type: 'category', data: dates, boundaryGap: true, axisTick: { show: false }, axisLine: { show: false } };
+  const xAxis = { type: 'category', data: dates, boundaryGap: taco, axisTick: { show: false }, axisLine: { show: false } };
   const right = showRate ? 100 : taco ? 76 : 50;
   return {
     animation: false, grid: [{ left: 34, right, top: 32, bottom: 66 },
@@ -156,7 +157,7 @@ function options(rows, events, taco, visibility, locked, width, range, visibleRa
     xAxis: [
       { ...xAxis, axisLabel: { show: false }, axisPointer: { label: { show: false } } },
       { ...xAxis, gridIndex: 1, axisLabel: { color: '#697582', hideOverlap: true, margin: 7,
-        interval: !taco || showYear ? 0 : 'auto', formatter: dateLabel } },
+        interval: !taco || showYear ? 0 : 'auto', showMinLabel: range === Infinity, formatter: dateLabel } },
     ],
     yAxis: chartAxes(rows, taco, showRate, visibleRange.startValue, visibleRange.endValue, width),
     series: [...bars,
@@ -256,7 +257,7 @@ function Research({ data, taco }) {
   const legend = taco ? TACO_FIELDS.map(([name, color]) => [name, name, color]) : [['rate', '2年期美债', '#c49a52']];
   return <>
     <header className="overseas-heading">
-      <div><h1>{taco ? '特朗普压力指数' : '美联储鹰鸽指数'}</h1><p>{taco ? '0–100 分 · 50 为中性' : '试行 · 票委官方发言 · −100 至 +100'}{data.preview && ' · 复核候选'}</p></div>
+      <div><h1>{taco ? '特朗普压力指数' : '美联储鹰鸽指数'}</h1>{data.preview && <p>复核候选</p>}</div>
       <div><time dateTime={data.date}>{data.date} 美东</time>{!taco && data.next_meeting && <p>下次 FOMC {data.next_meeting.slice(5)}</p>}</div>
     </header>
     <div className="overseas-metrics">
@@ -321,7 +322,7 @@ export default function Overseas() {
     return () => window.removeEventListener('popstate', pop);
   }, []);
   return <main className="board-content overseas">
-    <nav className="board-tabs" aria-label="境外指数">{[['taco','TACO指数'],['fed','鹰鸽指数']].map(([id,label]) =>
+    <nav className="board-tabs" aria-label="海外指数">{[['taco','TACO指数'],['fed','鹰鸽指数']].map(([id,label]) =>
       <a key={id} href={'?view=' + id} aria-current={view === id ? 'page' : undefined} onClick={event => {
         if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
         event.preventDefault();
