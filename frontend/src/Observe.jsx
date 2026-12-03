@@ -68,9 +68,9 @@ export function ContextChart({data,cycle=false,flow=false,monthly=false,zoomGrou
     let low=Infinity,high=-Infinity;
     if(dualAxis)for(const {key} of lines)for(const p of rows)if(Number.isFinite(p[key])){const value=key==='fund'?p[key]*data.axisRatio+data.axisOffset:p[key];low=Math.min(low,value);high=Math.max(high,value);}
     const padding=(high-low||Math.abs(high)||1)*.06;
-    const axes=dualAxis&&lines?.map(({key,color},i)=>{
+    const axes=dualAxis&&lines?.map(({key,color})=>{
       const scale=key==='fund'?data.axisRatio:1,offset=key==='fund'?data.axisOffset:0;
-      return {type:'value',name:key==='stock'?'沪深300':'债基',scale:true,min:Number.isFinite(low)?(low-padding-offset)/scale:undefined,max:Number.isFinite(high)?(high+padding-offset)/scale:undefined,nameTextStyle:{color},axisLabel:{color,formatter:v=>formatPrice(v)},splitLine:{show:i===0,lineStyle:{color:'#eef0f3'}}};
+      return {type:'value',name:key==='stock'?'沪深300':'债基',scale:true,min:Number.isFinite(low)?(low-padding-offset)/scale:undefined,max:Number.isFinite(high)?(high+padding-offset)/scale:undefined,nameTextStyle:{color},axisLabel:{color,formatter:v=>formatPrice(v)}};
     });
     const series=lines?lines.map(({key,name,color,dashed},i)=>{
       const last=data.metric?rows.findLast(p=>Number.isFinite(p[key])):null;
@@ -89,7 +89,7 @@ export function ContextChart({data,cycle=false,flow=false,monthly=false,zoomGrou
       if(!cycle){const p=rows[params[0]?.dataIndex];return p?[p.trade_date,...[['沪深300',p.index_close,false,''],['占比',p.ratio,true,''],['ETF规模',p.net_assets==null?null:p.net_assets/1e8,false,'亿元'],['沪深300流通市值',p.float_market_cap==null?null:p.float_market_cap/1e8,false,'亿元']].filter(([,v])=>Number.isFinite(v)).map(([name,v,percent,unit])=>name+'：'+(name==='沪深300'?formatPrice(v):format(v,percent))+unit)].join('\n'):'';}
       return [day,...list.map(p=>{const c=data.cycles[p.seriesIndex];return `${c.direction>0?'上涨':'下跌'} ${format(cycleValue(p.value),true)}\n阶段 ${c.start}—${c.end} · ${Math.round((Date.parse(c.end)-Date.parse(c.start))/86400000)}天${c.ongoing?'（进行中）':'；结束确认 '+c.confirmed_on}`;})].join('\n');
     }},grid:{left:68,right:dualAxis?68:cycle||flow||lines?24:70,top:dualAxis?60:40,bottom:34},xAxis:{type:'category',boundaryGap:monthly,data:axis,axisLabel:{hideOverlap:true,...(cycle||data.metric?{showMinLabel:true,showMaxLabel:true}:{})}},
-    yAxis:axes|| (lines?{type:'value',scale:true,...(data.metric?{min:({min,max})=>min-(max-min||Math.abs(max)||1)*.06,max:({min,max})=>max+(max-min||Math.abs(max)||1)*.06}:{}),axisLabel:{...(data.metric?{hideOverlap:true,showMinLabel:false,showMaxLabel:false}:{}),formatter:v=>formatPrice(data.metric?Math.round(v):v)}}:cycle?{type:'value',min:-limit,max:limit,interval:.25,axisLabel:{formatter:v=>format(cycleValue(v),true)}}:flow?{type:'value'}:[{type:'value',scale:true,axisLabel:{formatter:v=>format(v,true)}},{type:'value',scale:true,axisLabel:{formatter:v=>formatPrice(v)},splitLine:{show:false}}]),dataZoom:[{type:'inside',start:0,end:100}],series},true);
+    yAxis:axes|| (lines?{type:'value',scale:true,...(data.metric?{min:({min,max})=>min-(max-min||Math.abs(max)||1)*.06,max:({min,max})=>max+(max-min||Math.abs(max)||1)*.06}:{}),axisLabel:{...(data.metric?{hideOverlap:true,showMinLabel:false,showMaxLabel:false}:{}),formatter:v=>formatPrice(data.metric?Math.round(v):v)}}:cycle?{type:'value',min:-limit,max:limit,interval:.25,axisLabel:{formatter:v=>format(cycleValue(v),true)}}:flow?{type:'value'}:[{type:'value',scale:true,axisLabel:{formatter:v=>format(v,true)}},{type:'value',scale:true,axisLabel:{formatter:v=>formatPrice(v)}}]),dataZoom:[{type:'inside',start:0,end:100}],series},true);
   },[data,cycle,flow,monthly,lines,dualAxis],zoomGroup);
   return <ChartFrame><div className="observation-chart" style={{height:height??(cycle?460:380)}} ref={ref} role="img" aria-label={label||(cycle?'指数牛熊周期':flow?'ETF累计净申购估算':'沪深300ETF规模占比')}/></ChartFrame>;
 }

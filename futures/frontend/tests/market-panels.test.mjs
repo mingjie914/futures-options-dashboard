@@ -13,6 +13,9 @@ new Function('module','exports','require',ts.transpileModule(await readFile(new 
 const code=ts.transpileModule(source,{compilerOptions:{jsx:ts.JsxEmit.ReactJSX,module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
 const module={exports:{}},chartDraws=[];
 new Function('module','exports','require',code)(module,module.exports,id=>id.endsWith('/SpreadMatrix.jsx')?matrixModule.exports:id.startsWith('react')?sharedRequire(id):id.endsWith('/charts.js')?{...createRequire(import.meta.url)(id),useChart:(_ref,draw)=>chartDraws.push(draw)}:createRequire(new URL('../src/MarketPanels.jsx',import.meta.url))(id));
+const axisParts=['axisLine','axisTick','splitLine'];
+const inheritsAxisStyle=axis=>axisParts.every(part=>!(part in axis));
+
 const {ScanPanel,CurvePanel,Trend,passesScan,RadarPanel,radarRows,BasisPanel,BasisPrices,BasisDistribution,basisHistory,basisDistribution,spreadMatrix,SpreadMatrix,SeasonalSpreadChart,RolloverProgress}=module.exports;
 
 test('option chart aligns IV, holdings and volume on the same strikes',async()=>{
@@ -54,8 +57,7 @@ test('option chart aligns IV, holdings and volume on the same strikes',async()=>
  const emptyWing={...row('P',4000,null,null),oi:null,volume:null};
  const sparse=renderChart({...props,rows:[emptyWing,...rows]});
  assert.deepEqual([sparse.xAxis.min,sparse.xAxis.max],[5982.5,6517.5]);
- assert.equal(chart.xAxis.splitLine.show,false);
- assert.ok(chart.yAxis.every(axis=>[axis.splitLine,axis.axisLine,axis.axisTick].every(part=>part.show===false)));
+ assert.ok([chart.xAxis,...chart.yAxis].every(inheritsAxisStyle));
  assert.deepEqual(chart.series[0].markLine.data,[{xAxis:6010}]);
  assert.deepEqual(chart.series[0].data,[[6000,30],[6500,null]]);
  assert.equal(chart.series[0].itemStyle.opacity,0.35);
@@ -73,7 +75,6 @@ test('option chart aligns IV, holdings and volume on the same strikes',async()=>
  assert.deepEqual(bars[2].markLine.data,[{yAxis:0}]);
  assert.deepEqual(chart.yAxis.map(axis=>axis.position),['left','right']);
  assert.equal(chart.yAxis[1].axisLabel.formatter(0),'0 手');
- assert.equal(chart.xAxis.axisLine.show,false);
  assert.equal(chart.yAxis[1].min({min:-40,max:500}),-40);
  assert.equal(chart.yAxis[1].min({min:-1000,max:500}),-100);
  assert.equal(chart.yAxis[1].min({min:10,max:500}),0);
@@ -124,8 +125,7 @@ test('intraday chart keeps the trading session, real gaps and independent price/
   assert.deepEqual([strike.xAxis.min,strike.xAxis.max],[6299,6301]);
   assert.equal(strike.tooltip.trigger,'axis');
   assert.equal(strike.tooltip.borderColor,'#e1e5ea');
-  assert.ok([strike.xAxis,...strike.yAxis].every(axis=>axis.splitLine.show===false));
-  assert.ok([strike.xAxis,...strike.yAxis].every(axis=>!axis.axisLine.show&&!axis.axisTick.show));
+  assert.ok([strike.xAxis,...strike.yAxis].every(inheritsAxisStyle));
   assert.deepEqual(strike.dataZoom.map(zoom=>zoom.type),['inside']);
   return options.find(option=>option.xAxis[0]?.type==='category');
  };
@@ -910,7 +910,7 @@ test('stock-bond overlay keeps two raw index levels, shared dates and missing ob
   assert.deepEqual(anchored.anchors.map(p=>p.trade_date),['2014-06-02','2019-01-03','2024-02-02','2024-09-13']);
   assert.equal(anchored.axisRatio,2);assert.equal(anchored.axisOffset,-500);
   assert.equal(comparisonView({assets:data.assets,series:points.slice(0,2)}).axisRatio,4);
-  assert.equal(option.yAxis[1].axisLabel.color,'#a48b59');assert.equal(option.yAxis[1].splitLine.show,false);
+  assert.equal(option.yAxis[1].axisLabel.color,'#a48b59');assert.ok(option.yAxis.every(inheritsAxisStyle));
   assert.match(option.tooltip.formatter([{value:5100,seriesName:'沪深300全收益',axisValue:'2026-09-02'}]),/5100/);
   renderToStaticMarkup(React.createElement(module.exports.ContextChart,{data:anchored,lines:anchored.lines,dualAxis:true}));
   draws.pop()({setOption:o=>{option=o;}});

@@ -44,16 +44,16 @@ function chartAxes(rows, taco, showRate, start, end, width) {
   const limit = Math.min(100, Math.max(40, Math.ceil(extent / interval) * interval));
   const min = taco ? Math.max(-50, Math.floor(Math.min(-15, low * 1.08) / interval) * interval) : -limit;
   const max = taco ? Math.min(50, Math.ceil(Math.max(20, high * 1.08) / interval) * interval) : limit;
-  const axis = { type: 'value', axisTick: { show: false }, axisLine: { show: false }, axisLabel: { color: '#697582', fontSize: 11 } };
+  const axis = { type: 'value', axisLabel: { color: '#697582', fontSize: 11 } };
   const label = (value, offset = 0) => value === 0 ? '{base|' + offset + '}' : String(value + offset);
   const axisLabel = { ...axis.axisLabel, rich: { base: { color: '#293744', fontWeight: 600 } } };
   const heading = name => ({ name, nameGap: 11, nameTextStyle: { fontSize: 10, color: '#697582' } });
   const main = { ...axis, min, max, interval, ...heading(taco ? '分项贡献' : '鹰鸽指数'), axisLabel: { ...axisLabel,
     formatter: value => value > 0 ? '+' + value : label(value) } };
-  const right = taco ? { ...axis, ...heading('压力总分'), min, max, interval, position: 'right', splitLine: { show: false },
+  const right = taco ? { ...axis, ...heading('压力总分'), min, max, interval, position: 'right',
     axisLabel: { ...axisLabel, formatter: value => value === 15 ||
       (latest != null && Math.abs(value - latest) < (max - min) * (width < 520 ? .065 : .045)) ? '' : label(value, 50) },
-  } : { ...axis, ...heading('2年期美债'), show: showRate, position: 'right', scale: true, splitLine: { show: false },
+  } : { ...axis, ...heading('2年期美债'), show: showRate, position: 'right', scale: true,
     axisLabel: { ...axis.axisLabel, color: '#9d743e', formatter: value => value + '%' } };
   return [main, right, { ...axis, gridIndex: 1, show: false, min: 0, max: 1 }];
 }
@@ -145,7 +145,7 @@ function options(rows, events, taco, visibility, locked, width, range, visibleRa
       symbolRotate: e.bp < 0 ? 180 : 0, symbolSize: taco && relief || directional ? 8 : 5, itemStyle: { color },
       label: { show: Boolean(label), position: 'bottom', formatter: label, color, fontSize: 10, distance: 3 } };
   });
-  const xAxis = { type: 'category', data: dates, boundaryGap: taco, axisTick: { show: false }, axisLine: { show: false } };
+  const xAxis = { type: 'category', data: dates, boundaryGap: taco };
   const right = showRate ? 100 : taco ? 76 : 50;
   return {
     animation: false, grid: [{ left: 34, right, top: 32, bottom: 66 },

@@ -190,7 +190,7 @@ function MonthChart({ snapshot, rows, previousRows, month, color, basis, compara
       ];
     });
     const series = [...(hasIv ? iv : []), ...holding];
-    const verticalAxis = {type: 'value', axisLine: {show: false}, axisTick: {show: false}, splitLine: {show: false}};
+    const verticalAxis = {type: 'value'};
     chart.setOption({
       animation: false,
       grid: {left: hasIv ? 43 : 12, right: hasHolding ? 50 : 12, top: 32, bottom: 24},
@@ -206,9 +206,8 @@ function MonthChart({ snapshot, rows, previousRows, month, color, basis, compara
           hasPrevious && name === prior.trade_date ? '前日 IV' : name},
       tooltip: {...OPTION_STRIKE_TOOLTIP,
         formatter: items => optionStrikeTooltip(items, groups[items[0]?.dataIndex]?.[1])},
-      xAxis: {type: 'value', ...optionStrikeExtent(series), axisPointer: {snap: true}, splitLine: {show: false}, splitNumber: 5,
-        axisLabel: {hideOverlap: true, showMinLabel: false, showMaxLabel: false, color: '#455161', fontSize: 11, formatter: value => price(value)},
-        axisLine: {show: false, onZero: false}, axisTick: {show: false}},
+      xAxis: {type: 'value', ...optionStrikeExtent(series), axisPointer: {snap: true}, splitNumber: 5,
+        axisLabel: {hideOverlap: true, showMinLabel: false, showMaxLabel: false, color: '#455161', fontSize: 11, formatter: value => price(value)} },
       yAxis: [
         {...verticalAxis, position: 'left', show: hasIv, scale: true, splitNumber: 4,
           axisLabel: {color: '#455161', fontSize: 11, formatter: '{value}%'}},

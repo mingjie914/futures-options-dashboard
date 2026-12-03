@@ -38,9 +38,8 @@ export function TermOverview({ surface, previous, date, onSelect, settlement = f
       legend: { top: 0, left: 'center', itemGap: 28, itemWidth: 14, itemHeight: 8, textStyle: { color: '#505c6b', fontSize: 12 }, show: !diff },
       tooltip: { trigger: 'axis', confine: true, renderMode: 'richText',
         formatter: items => axisTooltip(items, value => diff ? signed(value) + ' pp' : fmt(value) + '%') },
-      xAxis: { type: 'category', data: data.map(row => row.code), splitLine: {show:false}, axisLabel: { interval: 0, hideOverlap: settlement, fontSize: 11, formatter: code => code.slice(-4) }, axisLine: { onZero: false } },
-      yAxis: { type: 'value', scale: !diff, axisLabel: { formatter: diff ? '{value} pp' : '{value}%' },
-        axisLine: {show:false}, axisTick: {show:false}, splitLine: {show:false} },
+      xAxis: { type: 'category', data: data.map(row => row.code), axisLabel: { interval: 0, hideOverlap: settlement, fontSize: 11, formatter: code => code.slice(-4) } },
+      yAxis: { type: 'value', scale: !diff, axisLabel: { formatter: diff ? '{value} pp' : '{value}%' } },
       series: diff ? [{ name: '平值 IV 日变动', type: 'bar', barMaxWidth: 32, data: data.map(row => ({
         value: row.ivChange, itemStyle: { color: row.ivChange >= 0 ? '#b64d49' : '#2b8167' },
       })) }] : [line(date, 'iv'), ...(previous ? [line(previous.trade_date, 'previousIv', true)] : [])],
@@ -89,8 +88,8 @@ export default function SurfaceComparison({ data, metric }) {
       data: visible.map(m => metric === 'term' ? (m.atm_iv === null ? null : m.atm_iv * 100) : ({value:m.skew25_pp, itemStyle:{color:m.skew25_pp >= 0 ? '#b64d49' : '#2b8167'}})), color:'#4e7fb9'}];
     chart.setOption({ animation:false, grid:{left:55,right:25,top:40,bottom:45}, legend:metric === 'smiles' ? {top:0} : undefined,
       tooltip:{trigger:'axis',renderMode:'richText',formatter:p=>axisTooltip(p,v=>`${fmt(Number(v), 1)}${metric === 'skew' ? ' pp' : '%'}`, metric === 'smiles' ? `K/F ${fmt(Number(p[0]?.axisValue), 2)}` : undefined)},
-      xAxis:metric === 'smiles' ? {type:'value',scale:true,min:'dataMin',max:'dataMax',splitLine:{show:false},name:'K / F',nameLocation:'middle',nameGap:28,axisLabel:{formatter:x=>Number(x).toFixed(2)}} : {type:'category',splitLine:{show:false},data:visible.map(m=>m.code)},
-      yAxis:{type:'value',scale:true,name:metric === 'skew' ? 'Put IV − Call IV (pp)' : 'IV (%)',axisLine:{show:false},axisTick:{show:false},splitLine:{show:false}}, series }, true);
+      xAxis:metric === 'smiles' ? {type:'value',scale:true,min:'dataMin',max:'dataMax',name:'K / F',nameLocation:'middle',nameGap:28,axisLabel:{formatter:x=>Number(x).toFixed(2)}} : {type:'category',data:visible.map(m=>m.code)},
+      yAxis:{type:'value',scale:true,name:metric === 'skew' ? 'Put IV − Call IV (pp)' : 'IV (%)'}, series }, true);
   }, [data, hidden, metric]);
   return <section className="options-surface">
     <div className="options-analysis-tools">

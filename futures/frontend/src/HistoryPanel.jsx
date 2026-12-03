@@ -14,7 +14,7 @@ function InventoryTrend({rows:sourceRows, unit, name}) {
     legend:{type:'scroll',top:0,left:0,right:0,itemWidth:18,itemHeight:9,itemGap:16,textStyle:{fontSize:12},data:[{name,icon:'path://M0,3 L18,3 L18,5 L0,5 Z',itemStyle:{color:'#4e7fb9'}},{name:'增加',icon:'rect',itemStyle:{color:'#b64d49'}},{name:'减少',icon:'rect',itemStyle:{color:'#2b8167'}}]},grid:{left:85,right:85,top:45,bottom:34},
     tooltip:{trigger:'axis',confine:true,renderMode:'richText',formatter:params=>{const p=rows[params[0]?.dataIndex];return p ? [p.date,...[[name,p.value],['日增减',p.change]].filter(([,v])=>Number.isFinite(v)).map(([label,v])=>`${label}：${quantity(v)} ${unit}`)].join('\n') : '';}},
     xAxis:{type:'category',data:rows.map(p=>p.date),boundaryGap:false},
-    yAxis:[{type:'value',scale:true},{type:'value',scale:true,splitLine:{show:false}}],
+    yAxis:[{type:'value',scale:true},{type:'value',scale:true}],
     dataZoom:[{type:'inside'}],
     series:[{name,type:'line',showSymbol:rows.length===1,symbolSize:6,connectNulls:false,z:3,lineStyle:{width:2.4,color:'#4e7fb9'},itemStyle:{color:'#4e7fb9'},areaStyle:{color:'#4e7fb9',opacity:0.035},data:rows.map(p=>p.value)},
       ...[['增加','#b64d49',1],['减少','#2b8167',-1]].map(([label,color,sign])=>({name:label,type:'bar',yAxisIndex:1,barGap:'-100%',itemStyle:{color,opacity:0.7},data:rows.map(p=>p.change!=null&&p.change*sign>0?p.change:null)}))]

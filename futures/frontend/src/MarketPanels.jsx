@@ -37,7 +37,7 @@ export function BasisDistribution({summary,percent}) {
  const ref=useRef(),display=v=>percent?fmt(v,false):formatPrice(v);
  useChart(ref,chart=>chart.setOption({animation:false,grid:{left:52,right:24,top:34,bottom:40},
   tooltip:{trigger:'axis',confine:true,renderMode:'richText',formatter:params=>{const b=summary.bins[params[0]?.dataIndex];return b?`${display(b.start)}—${display(b.end)}${percent?'%':''}\n${b.n} 个值`:'';}},
-  xAxis:{type:'value',min:Math.min(summary.bins[0].start,summary.value??Infinity),max:Math.max(summary.bins.at(-1).end,summary.value??-Infinity),axisLabel:{hideOverlap:true,formatter:v=>display(v)+(percent?'%':'')},splitLine:{show:false}},
+  xAxis:{type:'value',min:Math.min(summary.bins[0].start,summary.value??Infinity),max:Math.max(summary.bins.at(-1).end,summary.value??-Infinity),axisLabel:{hideOverlap:true,formatter:v=>display(v)+(percent?'%':'')}},
   yAxis:{type:'value',minInterval:1,splitNumber:3},
   series:[{type:'bar',barWidth:'96%',itemStyle:{borderRadius:[2,2,0,0],color:p=>p.value[0]>0?'#bc706a':p.value[0]<0?'#579981':'#aebdce'},emphasis:{itemStyle:{color:'#7189a4'}},data:summary.bins.map(b=>[(b.start+b.end)/2,b.n]),
    ...(summary.value!=null?{markLine:{silent:true,symbol:'none',lineStyle:{color:'#596c82',width:1.2},label:{position:'end',rotate:0,color:'#414d5d',fontWeight:500,formatter:'当前 '+display(summary.value)+(percent?'%':'')},data:[{xAxis:summary.value}]}}:{})}]
@@ -50,7 +50,7 @@ export function BasisPrices({rows,symbol,indexName,color,zoomGroup,metric='basis
  useChart(ref,chart=>chart.setOption({animation:false,legend:{type:'scroll',top:0},grid:{left:85,right:70,top:45,bottom:34},
   tooltip:{trigger:'axis',confine:true,renderMode:'richText',formatter:params=>axisTooltip(params,(v,p)=>ratio&&p.seriesName===label?fmt(v,false)+'%':formatPrice(v),rows[params[0]?.dataIndex]?.symbol?params[0].axisValue+' · '+rows[params[0].dataIndex].symbol:undefined)},
   xAxis:{type:'category',data:rows.map(p=>p.trade_date),boundaryGap:false,axisLabel:{hideOverlap:true,showMinLabel:true,showMaxLabel:true}},
-  yAxis:[{type:'value',scale:true,axisLabel:{formatter:v=>formatPrice(v)}},{type:'value',scale:true,axisLabel:{formatter:v=>ratio?fmt(v,false)+'%':formatPrice(v)},splitLine:{show:false}}],
+  yAxis:[{type:'value',scale:true,axisLabel:{formatter:v=>formatPrice(v)}},{type:'value',scale:true,axisLabel:{formatter:v=>ratio?fmt(v,false)+'%':formatPrice(v)}}],
   dataZoom:[{type:'inside'}],
   series:[...[['reference_price',indexName,'#505c6b'],['futures_price',symbol,color]].map(([key,name,color])=>({name,type:'line',showSymbol:false,connectNulls:false,z:3,lineStyle:{width:2},itemStyle:{color},data:rows.map(p=>p[key]??null)})),
    {name:label,type:'bar',yAxisIndex:1,itemStyle:{color:'#aebdce',opacity:.65},data:rows.map(p=>p[metric]==null?null:p[metric]*(ratio?100:1)),markLine:{silent:true,symbol:'none',label:{show:false},lineStyle:{color:'#7c8590',width:1},data:[{yAxis:0}]}}]
@@ -190,7 +190,7 @@ export function RolloverProgress({data}) {
    return lines.join('\n');
   }},
   xAxis:{type:'value',min:'dataMin',max:0,name:'距最后交易日 / 天',nameLocation:'middle',nameGap:28,axisLabel:{hideOverlap:true}},
-  yAxis:[{type:'value',position:'left',axisLine:{onZero:false,show:false},name:'持仓 / 手'},{type:'value',position:'right',axisLine:{onZero:false,show:false},name:'价差',scale:true,axisLabel:{formatter:v=>formatPrice(v)},splitLine:{show:false}}],
+  yAxis:[{type:'value',position:'left',name:'持仓 / 手'},{type:'value',position:'right',name:'价差',scale:true,axisLabel:{formatter:v=>formatPrice(v)}}],
   dataZoom:[{type:'inside',startValue:Math.max(-180,firstDay),endValue:0}],
   series:rounds.filter(r=>r.series.length).flatMap(r=>['outgoing','incoming',...(r.name==='current'?['spread']:[])].map((key,i)=>({
    name:key==='spread'?'价差':r[key]+(r.name==='previous'?' · 上轮':''),type:'line',yAxisIndex:key==='spread'?1:0,showSymbol:false,connectNulls:false,
@@ -208,7 +208,7 @@ export function SeasonalSpreadChart({summary}) {
   grid:{left:66,right:60,top:4,bottom:24},
   tooltip:{trigger:'item',confine:true,renderMode:'richText',formatter:p=>{const row=rows[p.dataIndex];return `${row.label}\n${row.trade_date}：${formatPrice(row.value)}`;}},
   xAxis:{type:'value',scale:true,axisLabel:{hideOverlap:true,formatter:v=>formatPrice(v)}},
-  yAxis:{type:'category',inverse:true,axisLabel:{interval:0},data:rows.map(p=>`${p.year}${p.current?' 当前':''}`),axisLine:{show:false},axisTick:{show:false}},
+  yAxis:{type:'category',inverse:true,axisLabel:{interval:0},data:rows.map(p=>`${p.year}${p.current?' 当前':''}`)},
   series:[{type:'line',showSymbol:true,showAllSymbol:true,lineStyle:{opacity:0},data:rows.map((p,i)=>({value:[p.value,i],symbol:p.current?'diamond':'circle',symbolSize:p.current?11:8,itemStyle:{color:p.current?'#4e7fb9':'#aebdce'},label:{show:true,position:'right',distance:6,formatter:()=>formatPrice(p.value),color:p.current?'#315f94':'#505c6b'}})),
    ...(Number.isFinite(summary.median)?{markLine:{silent:true,symbol:'none',label:{show:false},lineStyle:{color:'#7c8590',type:'dashed'},data:[{xAxis:summary.median}]}}:{})}]
  }, true),[summary]);
