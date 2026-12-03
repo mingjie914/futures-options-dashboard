@@ -18,7 +18,7 @@ from time import perf_counter
 from datetime import datetime
 
 from fastapi import FastAPI, HTTPException, Query, Request
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field
 from starlette.middleware.trustedhost import TrustedHostMiddleware
@@ -109,6 +109,8 @@ def create_app(store=None):
     app.state.store = store
     radar_lock = Lock()
     observe_preview = os.environ.get('DASHBOARD_OBSERVE_PREVIEW') == '1'
+    overseas_preview = os.environ.get('DASHBOARD_OVERSEAS_PREVIEW') == '1'
+    macro_base = '/api/observation/macro/'
     observation_root = ContextVar('observation_root',default=Path(os.environ.get('DASHBOARD_OBSERVATION_ROOT') or store.runtime.parent))
     @contextmanager
     def read_session():
@@ -118,6 +120,12 @@ def create_app(store=None):
             finally:observation_root.reset(token)
 
     def source_version(path):
+        if path.startswith(macro_base):
+            manifest = json.loads((observation_root.get()/'macro/macro-manifest.json').read_bytes())
+            value = manifest.get('files',{}).get(path.removeprefix(macro_base)+'.json')
+            if not value:
+                raise ValueError('Missing macro file digest')
+            return value
         history = observation_root.get()/'observation-history'
         if path == '/api/observation' and history.is_dir():
             return [date.today().isoformat(), fingerprint([history/'prices.parquet',history/'mapping.parquet'])]
@@ -150,11 +158,36 @@ def create_app(store=None):
         concurrency=int(os.environ.get('FUTURES_HTTP_CONCURRENCY', '1')),
         paths=['/api/'+name for name in ('products','contracts','dashboard','spread-history',
             'seasonal-position','contract-position','contract-history','basis-reference','inventory','radar','position-peaks',
-            'fundamentals/analysis','fundamentals/review','fundamentals/candidates','data/futures_daily/rows')] + (['/api/observation','/api/observation/context'] if observe_preview else []))
+            'fundamentals/analysis','fundamentals/review','fundamentals/candidates','data/futures_daily/rows')]
+            + (['/api/observation','/api/observation/context'] if observe_preview else [])
+            + ([macro_base+'trump',macro_base+'fed'] if overseas_preview else []))
     public_hosts = [h.strip().lower() for h in os.environ.get('DASHBOARD_ALLOWED_HOSTS', '').split(',') if h.strip()]
     if any(any(c in h for c in '*:/') for h in public_hosts):
         raise ValueError('DASHBOARD_ALLOWED_HOSTS must contain explicit hostnames, without scheme, port or wildcard')
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=['127.0.0.1', 'localhost', '[::1]', 'testserver', *public_hosts])
+
+    if overseas_preview:
+        @app.get(macro_base+'fed/doc/{item_id}')
+        def macro_document(item_id: int):
+            path=observation_root.get()/'macro/fed-docs.json'
+            try:
+                document=json.loads(path.read_bytes()).get(str(item_id))
+            except FileNotFoundError as exc:
+                raise HTTPException(503,'境外数据暂不可用') from exc
+            if document is None:
+                raise HTTPException(404,'未找到评分原文')
+            return document
+
+        @app.get(macro_base+'{group}')
+        def macro_snapshot(group: str):
+            if group not in ('trump','fed'):
+                raise HTTPException(404,'未知指数')
+            try:
+                source_version(macro_base+group)
+                body=(observation_root.get()/'macro'/(group+'.json')).read_bytes()
+            except (OSError, ValueError, KeyError) as exc:
+                raise HTTPException(503,'境外数据暂不可用') from exc
+            return Response(body,media_type='application/json')
 
     @app.middleware('http')
     async def local_origin(request: Request, call_next):

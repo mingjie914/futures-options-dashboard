@@ -1,9 +1,10 @@
 import { init as create, use } from 'echarts/core';
-import { LineChart, BarChart, HeatmapChart } from 'echarts/charts';
-import { GridComponent, TooltipComponent, DataZoomComponent, LegendComponent, VisualMapComponent, MarkLineComponent, MarkPointComponent, TitleComponent } from 'echarts/components';
+import { LineChart, BarChart, HeatmapChart, ScatterChart } from 'echarts/charts';
+import { GridComponent, TooltipComponent, DataZoomComponent, LegendComponent, VisualMapComponent, MarkLineComponent, MarkPointComponent, MarkAreaComponent, TitleComponent } from 'echarts/components';
+import { LabelLayout } from 'echarts/features';
 import { CanvasRenderer } from 'echarts/renderers';
 
-use([LineChart, BarChart, HeatmapChart, GridComponent, TooltipComponent, DataZoomComponent, LegendComponent, VisualMapComponent, MarkLineComponent, MarkPointComponent, TitleComponent, CanvasRenderer]);
+use([LineChart, BarChart, HeatmapChart, ScatterChart, GridComponent, TooltipComponent, DataZoomComponent, LegendComponent, VisualMapComponent, MarkLineComponent, MarkPointComponent, MarkAreaComponent, TitleComponent, LabelLayout, CanvasRenderer]);
 export function init(node) {
   const fontFamily = getComputedStyle(node).fontFamily;
   return create(node, {

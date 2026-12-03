@@ -144,7 +144,7 @@ test("unified static build keeps seats lazy and shares font/runtime", async () =
     assert.doesNotMatch(file, /chart-engine/);
   }
   assert.deepEqual(Object.keys(warm).sort(), ['futures','options','seats',...(process.env.DASHBOARD_OBSERVE_PREVIEW==='1'?['observe']:[]),...(process.env.DASHBOARD_INTRADAY_PREVIEW==='1'?['intraday']:[])].sort());
-  for(const [module,enabled] of [['Observe',process.env.DASHBOARD_OBSERVE_PREVIEW],['Intraday',process.env.DASHBOARD_INTRADAY_PREVIEW]])
+  for(const [module,enabled] of [['Observe',process.env.DASHBOARD_OBSERVE_PREVIEW],['Overseas',process.env.DASHBOARD_OVERSEAS_PREVIEW],['Intraday',process.env.DASHBOARD_INTRADAY_PREVIEW]])
     assert.equal(!!manifest[`src/${module}.jsx`]?.isDynamicEntry,enabled==='1',`${module} must follow its explicit build flag`);
   const seat = manifest["src/seats/Dashboard.tsx"];
   assert.ok(seat?.isDynamicEntry);
@@ -155,7 +155,7 @@ test("unified static build keeps seats lazy and shares font/runtime", async () =
   const visit = (key, seen = new Set()) => { if (seen.has(key)) return seen; seen.add(key); for (const k of manifest[key]?.imports || []) visit(k,seen); return seen; };
   assert.ok(![...visit("src/seats/Dashboard.tsx")].some(k => /chart-engine|Options|futures/.test(k)));
   const entry = Object.entries(manifest).find(([,v])=>v.isEntry)[0];
-  assert.ok(![...visit(entry)].some(k=>/Dashboard|Options|futures|chart-engine/.test(k)));
+  assert.ok(![...visit(entry)].some(k=>/Dashboard|Options|Overseas|futures|chart-engine/.test(k)));
   const {readdir} = await import("node:fs/promises");
   const assets=await readdir(new URL("assets/",output));
   assert.equal(assets.filter(x=>x.endsWith(".woff2")).length,1);

@@ -10,12 +10,13 @@ const loadFutures = async () => {
 const loadOptions = () => import('./Options.jsx');
 const loadSeats = () => import('./seats/Dashboard.tsx');
 const loadObserve = import.meta.env.OBSERVE_PREVIEW ? () => import('./Observe.jsx') : null;
+const loadOverseas = import.meta.env.OVERSEAS_PREVIEW ? () => import('./Overseas.jsx') : null;
 const loadIntraday = import.meta.env.INTRADAY_PREVIEW ? () => import('./Intraday.jsx') : null;
 // Only confirmed destinations are visible; deployment can set these at build time.
 const HOME = import.meta.env.VITE_HOME_URL || 'https://mingjiec.com/';
 const BASE = import.meta.env.BASE_URL;
 const modules = [['seats', '席位', loadSeats], ['futures', '期货', loadFutures], ['options', '期权', loadOptions]];
-const previews = [...(loadObserve ? [['observe','观察',loadObserve]] : []), ...(loadIntraday ? [['intraday','日内',loadIntraday]] : [])];
+const previews = [...(loadObserve ? [['observe','观察',loadObserve]] : []), ...(loadOverseas ? [['overseas','境外',loadOverseas]] : []), ...(loadIntraday ? [['intraday','日内',loadIntraday]] : [])];
 const currentModule = () => previews.find(([id]) => [BASE+id,BASE+id+'/'].includes(location.pathname))?.[0] || modules.find(([id]) => location.pathname.startsWith(`${BASE}${id}/`) || location.pathname === `${BASE}${id}`)?.[0] || 'futures';
 
 class ModuleErrorBoundary extends Component {
@@ -46,7 +47,7 @@ export default function Shell() {
   const [versionState, setVersionState] = useState({ updated: false, failed: false });
   useEffect(() => {
     setVersionState({ updated: false, failed: false });
-    if (active !== 'intraday') return watchVersion(active, setVersionState);
+    if (!['intraday','overseas'].includes(active)) return watchVersion(active, setVersionState);
   }, [active]);
   const menu = useRef(null);
   const pinned = useRef(false);

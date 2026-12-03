@@ -19,6 +19,7 @@ TARGETS={
     'options':os.environ.get('DASHBOARD_OPTIONS_API','http://127.0.0.1:8794').rstrip('/'),
 }
 OBSERVE_PREVIEW=os.environ.get('DASHBOARD_OBSERVE_PREVIEW')=='1'
+OVERSEAS_PREVIEW=os.environ.get('DASHBOARD_OVERSEAS_PREVIEW')=='1'
 INTRADAY_PREVIEW=os.environ.get('DASHBOARD_INTRADAY_PREVIEW')=='1'
 live_run=None
 
@@ -57,8 +58,9 @@ def health():return {'status':'ok','service':'unified-local-entry'}
 @app.api_route('/api/{module}/v1/{path:path}',methods=['GET','POST','PUT','PATCH','DELETE'])
 async def proxy(module:str,path:str,request:Request):
     if module not in TARGETS:raise HTTPException(404,'未知模块')
-    if module=='futures' and path.split('/')[0]=='observation' and not OBSERVE_PREVIEW:
-        raise HTTPException(404,'文件不存在')
+    if module=='futures' and path.split('/')[0]=='observation':
+        enabled=OVERSEAS_PREVIEW if path.startswith('observation/macro/') else OBSERVE_PREVIEW
+        if not enabled:raise HTTPException(404,'文件不存在')
     if os.environ.get('DASHBOARD_PUBLIC_READONLY')=='1':
         if module=='futures' and path=='watchlists' and request.method=='GET':
             return JSONResponse({'items':[],'read_only':True})
@@ -121,6 +123,7 @@ def font_license(request:Request):return static_response(dist/'inter-OFL.txt',re
 
 @app.get('/{path:path}')
 def index(path:str, request:Request):
-    if path and path.rstrip('/') not in TARGETS and not (OBSERVE_PREVIEW and path.rstrip('/')=='observe') and not (INTRADAY_PREVIEW and path.rstrip('/')=='intraday'):raise HTTPException(404,'文件不存在')
+    enabled={name for name,visible in [('observe',OBSERVE_PREVIEW),('overseas',OVERSEAS_PREVIEW),('intraday',INTRADAY_PREVIEW)] if visible}
+    if path and path.rstrip('/') not in TARGETS.keys() | enabled:raise HTTPException(404,'文件不存在')
     if not (dist/'index.html').exists():raise HTTPException(503,'请先完成前端构建')
     return static_response(dist/'index.html',request,'no-cache')

@@ -467,7 +467,7 @@ test('rollover overlay uses separate relative-day axes and real dates without jo
 
 
 async function sharedHooks(overrides={},file='charts.js',previews=false) {
- const source=(await readFile(new URL('../../../frontend/src/'+file,import.meta.url),'utf8')).replaceAll('import.meta.env.OBSERVE_PREVIEW',String(previews)).replaceAll('import.meta.env.INTRADAY_PREVIEW',String(previews)).replaceAll('import.meta.env.VITE_HOME_URL','undefined').replaceAll('import.meta.env.BASE_URL',"'/'");
+ const source=(await readFile(new URL('../../../frontend/src/'+file,import.meta.url),'utf8')).replace(/import\.meta\.env\.(?:OBSERVE|OVERSEAS|INTRADAY)_PREVIEW/g,String(previews)).replaceAll('import.meta.env.VITE_HOME_URL','undefined').replaceAll('import.meta.env.BASE_URL',"'/'");
  const code=ts.transpileModule(source,{compilerOptions:{jsx:ts.JsxEmit.ReactJSX,module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
  const slots=[],effects=[],module={exports:{}};let index=0;
  const hooks={...React,useState:initial=>{const i=index++;slots[i]||={value:typeof initial==='function'?initial():initial};return [slots[i].value,next=>{slots[i].value=typeof next==='function'?next(slots[i].value):next;}];},
