@@ -19,8 +19,10 @@ const markerLine = (axis, value, color, type = 'solid', label) => ({
 
 function tacoBarStyle(width, start, end) {
   const dense = (width - 110) / (end - start + 1) < 8;
-  return { dense, barWidth: dense ? '100%' : '62%', barCategoryGap: dense ? '0%' : '38%',
-    itemStyle: { opacity: dense ? .55 : .8, borderWidth: dense ? 0 : .6, borderColor: '#fff' } };
+  const compact = dense && width < 520;
+  return { bar: { barWidth: dense ? '100%' : '62%', barCategoryGap: dense ? '0%' : '38%',
+    itemStyle: { opacity: dense ? .55 : .8, borderWidth: dense ? 0 : .6, borderColor: '#fff' } },
+    haloWidth: compact ? 3 : 3.6, lineWidth: compact ? 1.8 : 2.15 };
 }
 
 function chartAxes(rows, taco, showRate, start, end, width) {
@@ -60,10 +62,10 @@ function chartAxes(rows, taco, showRate, start, end, width) {
 function options(rows, events, taco, visibility, locked, width, range, visibleRange) {
   const dates = rows.map(row => row[0]), latest = rows.findLast(row => row[1] != null)?.[1];
   const plotted = rows.map(row => row[1] == null ? null : row[1] - (taco ? 50 : 0));
-  const { dense, itemStyle, ...barLayout } = tacoBarStyle(width, visibleRange.startValue, visibleRange.endValue);
+  const { bar, haloWidth, lineWidth } = tacoBarStyle(width, visibleRange.startValue, visibleRange.endValue);
   const bars = taco ? TACO_FIELDS.map(([name, color], i) => ({
-    id: name, name, type: 'bar', stack: 'components', ...barLayout, data: rows.map(r => visibility[name] === false ? null : r[i + 2]),
-    itemStyle: { ...itemStyle, color },
+    id: name, name, type: 'bar', stack: 'components', ...bar, data: rows.map(r => visibility[name] === false ? null : r[i + 2]),
+    itemStyle: { ...bar.itemStyle, color },
   })) : [];
   const showRate = !taco && visibility.rate === true;
   const lines = [markerLine('yAxis', 0, '#c5cdd8')];
@@ -158,9 +160,9 @@ function options(rows, events, taco, visibility, locked, width, range, visibleRa
     ],
     yAxis: chartAxes(rows, taco, showRate, visibleRange.startValue, visibleRange.endValue, width),
     series: [...bars,
-      ...(taco ? [line('halo', plotted, '#ffffffe0', dense && width < 520 ? 3 : 3.6, { z: 8 })] : [area(1), area(-1)]),
+      ...(taco ? [line('halo', plotted, '#ffffffe0', haloWidth, { z: 8 })] : [area(1), area(-1)]),
       ...rates.map((data, i) => line('rate'+i, data, '#c49a52', 1.35, { step: false, yAxisIndex: 1, lineStyle: { color: '#c49a52', width: 1.35, type: 'dashed' } })),
-      line('index', plotted, BLUE, taco ? dense && width < 520 ? 1.8 : 2.15 : 2.1, { z: 10,
+      line('index', plotted, BLUE, taco ? lineWidth : 2.1, { z: 10,
         markArea: lowBands.length ? { silent: true, itemStyle: { color: '#f4f6f9' }, label: { color: '#697582', position: 'insideTop', fontSize: 11 }, data: lowBands } : undefined,
         markLine: { symbol: 'none', silent: true, data: lines },
         markPoint: { silent: true, symbol: 'circle', symbolSize: 7, label: { show: false },
@@ -184,14 +186,8 @@ function Research({ data, taco }) {
     : [['近半年', 183], ['近1年', 365], ['近2年', 730], ['全区间', Infinity]];
   const [range, setRange] = useState(Infinity), [visibility, setVisibility] = useState({});
   const [locked, setLocked] = useState(null), [hover, setHover] = useState(null), [doc, setDoc] = useState(null);
-  const [chartWidth, setChartWidth] = useState(0);
   const evidence = useResource(doc ? API + 'fed/doc/' + doc : '', 0, doc);
   const chart = useRef(null), zoom = useRef(null), chartInstance = useRef(null);
-  useEffect(() => {
-    const observer = new ResizeObserver(([entry]) => setChartWidth(Math.round(entry.contentRect.width)));
-    observer.observe(chart.current);
-    return () => observer.disconnect();
-  }, []);
   const events = (taco ? data.events : data.meetings).filter(event => event.date <= data.date)
     .map(event => ({ ...event, axisDate: event.date >= all[0][0] ? all.find(row => row[0] >= event.date)?.[0] : null }));
   const selected = all.find(row => row[0] === (locked || hover || data.date)) || all.at(-1);
@@ -203,7 +199,7 @@ function Research({ data, taco }) {
   const visibleRange = { startValue: Math.max(0, all.length - range), endValue: all.length - 1 };
   useChart(chart, instance => {
     chartInstance.current = instance;
-    const width = chartWidth || instance.getWidth();
+    const width = instance.getWidth();
     instance.setOption(options(all, events.filter(event=>event.axisDate), taco, visibility, locked,
       width, range, zoom.current || visibleRange), { notMerge: true });
     instance.off('updateAxisPointer');
@@ -214,10 +210,10 @@ function Research({ data, taco }) {
       zoom.current = { startValue, endValue };
       const adjustment = { yAxis: chartAxes(all, taco, visibility.rate === true, startValue, endValue, width) };
       if (taco) {
-        const { dense, ...layout } = tacoBarStyle(width, startValue, endValue);
-        adjustment.series = [...TACO_FIELDS.map(([id]) => ({ id, ...layout })),
-          { id: 'halo', lineStyle: { width: dense && width < 520 ? 3 : 3.6 } },
-          { id: 'index', lineStyle: { width: dense && width < 520 ? 1.8 : 2.15 } }];
+        const { bar, haloWidth, lineWidth } = tacoBarStyle(width, startValue, endValue);
+        adjustment.series = [...TACO_FIELDS.map(([id]) => ({ id, ...bar })),
+          { id: 'halo', lineStyle: { width: haloWidth } },
+          { id: 'index', lineStyle: { width: lineWidth } }];
       }
       instance.setOption(adjustment);
     });
@@ -237,7 +233,7 @@ function Research({ data, taco }) {
     });
     zr.off('globalout');
     zr.on('globalout', () => { if (!locked) setHover(null); });
-  }, [data, taco, range, visibility, locked, chartWidth]);
+  }, [data, taco, range, visibility, locked], undefined, false, true);
   const lockEvent = event => {
     const i = all.findIndex(row => row[0] === event.axisDate);
     const { startValue, endValue } = zoom.current || visibleRange;

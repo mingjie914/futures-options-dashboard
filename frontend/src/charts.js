@@ -55,7 +55,7 @@ export function ChartFrame({children}) {
 }
 
 // Charts share one engine, loaded only near the viewport.
-export function useChart(ref, draw, dependencies, zoomGroup, syncLegend = false) {
+export function useChart(ref, draw, dependencies, zoomGroup, syncLegend = false, redrawOnResize = false) {
   const active=useRef();
   useEffect(() => {
     const node = ref.current;
@@ -71,7 +71,12 @@ export function useChart(ref, draw, dependencies, zoomGroup, syncLegend = false)
         import('./chart-engine.js').then(({init})=>{
           if(active.current!==state)return;
           state.chart=init(node);state.update();
-          state.observer=new ResizeObserver(()=>{const width=node.clientWidth,height=node.clientHeight;if(state.chart.getWidth()!==width||state.chart.getHeight()!==height)state.chart.resize({width,height});});state.observer.observe(node);
+          state.observer=new ResizeObserver(()=>{
+            const width=node.clientWidth,height=node.clientHeight;
+            if(state.chart.getWidth()===width&&state.chart.getHeight()===height)return;
+            state.chart.resize({width,height});
+            if(redrawOnResize)state.update();
+          });state.observer.observe(node);
         }).catch(()=>{if(active.current===state)node.textContent='图表暂时无法加载，请刷新页面重试。';}).finally(()=>{node.ariaBusy='false';});
       },{rootMargin:'200px'});
       state.dispose=()=>{visibility.disconnect();state.observer?.disconnect();state.unlink?.();state.chart?.dispose();};
