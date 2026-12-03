@@ -27,7 +27,7 @@ export default function SpreadPanel({data,revision,controls,beforeChart}) {
    legend:{type:'scroll',top:0},grid:panels.map((_,i)=>({left:80,right:40,top:60+i*400,height:310})),
    xAxis:panels.map((_,i)=>({type:'category',data:dates,gridIndex:i,boundaryGap:false})),
    yAxis:panels.map((p,i)=>({type:'value',gridIndex:i,scale:true,...(p.keys[0][0]==='historical_percentile'?{min:0,max:100}:{}),axisLabel:{formatter:fmt}})),
-   dataZoom:[{type:'inside',xAxisIndex:panels.map((_,i)=>i)},{type:'slider',xAxisIndex:panels.map((_,i)=>i),bottom:8,height:17}],series}, true);
+   dataZoom:[{type:'inside',xAxisIndex:panels.map((_,i)=>i)}],series}, true);
 
  },[result,ma,legs,rank,shownNear,shownFar]);
  const spanControl=<label>跨度<select aria-label="历史跨度" value={span} onChange={e=>setSpan(e.target.value)}>{[['1m','近1月'],['3m','近3月'],['1y','近1年'],['all','共同有效历史']].map(([value,label])=><option key={value} value={value}>{label}</option>)}</select></label>;

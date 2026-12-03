@@ -11,11 +11,11 @@ function InventoryTrend({rows:sourceRows, unit, name}) {
   const rows=useMemo(()=>observedRows(sourceRows,['value','change']),[sourceRows]);
   const ref = useRef();
   useChart(ref, chart => chart.setOption({animation:false,
-    legend:{type:'scroll',top:0,left:0,right:0,itemWidth:18,itemHeight:9,itemGap:16,textStyle:{fontSize:12},data:[{name,icon:'path://M0,3 L18,3 L18,5 L0,5 Z',itemStyle:{color:'#4e7fb9'}},{name:'增加',icon:'rect',itemStyle:{color:'#b64d49'}},{name:'减少',icon:'rect',itemStyle:{color:'#2b8167'}}]},grid:{left:85,right:85,top:45,bottom:60},
+    legend:{type:'scroll',top:0,left:0,right:0,itemWidth:18,itemHeight:9,itemGap:16,textStyle:{fontSize:12},data:[{name,icon:'path://M0,3 L18,3 L18,5 L0,5 Z',itemStyle:{color:'#4e7fb9'}},{name:'增加',icon:'rect',itemStyle:{color:'#b64d49'}},{name:'减少',icon:'rect',itemStyle:{color:'#2b8167'}}]},grid:{left:85,right:85,top:45,bottom:34},
     tooltip:{trigger:'axis',confine:true,renderMode:'richText',formatter:params=>{const p=rows[params[0]?.dataIndex];return p ? [p.date,...[[name,p.value],['日增减',p.change]].filter(([,v])=>Number.isFinite(v)).map(([label,v])=>`${label}：${quantity(v)} ${unit}`)].join('\n') : '';}},
     xAxis:{type:'category',data:rows.map(p=>p.date),boundaryGap:false},
-    yAxis:[{type:'value',scale:true,splitLine:{lineStyle:{color:'#eef0f3'}}},{type:'value',scale:true,splitLine:{show:false}}],
-    dataZoom:[{type:'inside'},{type:'slider',height:20,bottom:10}],
+    yAxis:[{type:'value',scale:true},{type:'value',scale:true,splitLine:{show:false}}],
+    dataZoom:[{type:'inside'}],
     series:[{name,type:'line',showSymbol:rows.length===1,symbolSize:6,connectNulls:false,z:3,lineStyle:{width:2.4,color:'#4e7fb9'},itemStyle:{color:'#4e7fb9'},areaStyle:{color:'#4e7fb9',opacity:0.035},data:rows.map(p=>p.value)},
       ...[['增加','#b64d49',1],['减少','#2b8167',-1]].map(([label,color,sign])=>({name:label,type:'bar',yAxisIndex:1,barGap:'-100%',itemStyle:{color,opacity:0.7},data:rows.map(p=>p.change!=null&&p.change*sign>0?p.change:null)}))]
   }, true),[rows,unit,name]);
@@ -64,9 +64,9 @@ export function HistoryChart({result, heatmap=false, showAllYears=false, height=
     }));
     const common = {
       animation: false,
-      grid: {left: 90, right: 30, top: 45, bottom: heatmap ? 115 : 60},
+      grid: {left: 90, right: 30, top: 45, bottom: heatmap ? 76 : 34},
       xAxis: {type: 'category', data: result.axis, boundaryGap: heatmap, axisLabel: {hideOverlap: true,formatter:axisLabel}},
-      dataZoom: [{type: 'inside', xAxisIndex: 0}, {type: 'slider', xAxisIndex: 0, bottom: heatmap ? 65 : 10, height: 20,labelFormatter:(value,text)=>axisLabel(text??value)}],
+      dataZoom: [{type: 'inside', xAxisIndex: 0}],
     };
     const option = heatmap ? {
       ...common,
@@ -89,7 +89,7 @@ export function HistoryChart({result, heatmap=false, showAllYears=false, height=
           (result.mode === 'spread' ? `（近 ${formatPrice(point.near_price)} / 远 ${formatPrice(point.far_price)}）` : '')),
           ].join('\n');
       }},
-      yAxis: {type: 'value', scale: true, axisLabel: {formatter: value=>display(value)+(unit==='%'&&!share?'%':'')}, splitLine: {lineStyle: {color: '#eef0f3'}}},
+      yAxis: {type: 'value', scale: true, axisLabel: {formatter: value=>display(value)+(unit==='%'&&!share?'%':'')}},
       series: segments.map(({name, lineIndex, count, data}) => ({name, type: 'line', showSymbol: result.mode !== 'overview' || count === 1, showAllSymbol: count === 1, symbolSize: count === 1 ? 6 : 3, connectNulls: true, emphasis: {focus: 'series',lineStyle:{width:3,opacity:1,...(overview?{color:focus.includes(name)?color(name,lineIndex):'#8c7b9f'}:{})}},
         z:overview&&focus.includes(name)?3:2,itemStyle: {color: color(name,lineIndex)},
         lineStyle: {color: color(name,lineIndex), width: overview?focus.includes(name)?2.6:1:lineIndex === (result.current || result.mode === 'spread' ? currentIndex : result.lines.length-1) ? 2.8 : 1.3,opacity:overview&&!focus.includes(name)?.7:1},

@@ -605,7 +605,7 @@ test('contract legend highlights every segment without hiding any contract',asyn
  assert.equal(options[2].series[0].lineStyle.width,1.3);
  for(const value of ['Y+0 01-02','Y-1 12-31','Y+1 01-01'])assert.equal(options[0].xAxis.axisLabel.formatter(value),value.split(' ')[1]);
  assert.equal(options[0].xAxis.axisLabel.formatter('2026-10-01'),'2026-10-01');
- assert.equal(options[0].dataZoom[1].labelFormatter(1,'Y+0 01-02'),'01-02');
+ assert.deepEqual(options[0].dataZoom.map(zoom=>zoom.type),['inside']);
 });
 
 

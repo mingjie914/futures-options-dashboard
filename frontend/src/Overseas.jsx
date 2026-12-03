@@ -49,8 +49,7 @@ function chartAxes(rows, taco, showRate, start, end, width) {
   const axisLabel = { ...axis.axisLabel, rich: { base: { color: '#293744', fontWeight: 600 } } };
   const heading = name => ({ name, nameGap: 11, nameTextStyle: { fontSize: 10, color: '#697582' } });
   const main = { ...axis, min, max, interval, ...heading(taco ? '分项贡献' : '鹰鸽指数'), axisLabel: { ...axisLabel,
-    formatter: value => value > 0 ? '+' + value : label(value) },
-    splitLine: { lineStyle: { color: GRID, type: 'dashed' } } };
+    formatter: value => value > 0 ? '+' + value : label(value) } };
   const right = taco ? { ...axis, ...heading('压力总分'), min, max, interval, position: 'right', splitLine: { show: false },
     axisLabel: { ...axisLabel, formatter: value => value === 15 ||
       (latest != null && Math.abs(value - latest) < (max - min) * (width < 520 ? .065 : .045)) ? '' : label(value, 50) },

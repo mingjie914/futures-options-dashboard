@@ -38,6 +38,7 @@ body { font-size: var(--fs-body); }
 .board-heading h1 { margin: 0; font-size: var(--fs-xl); font-weight: 550; line-height: 1.35; }
 .section-title, :where(.futures-module) h2 { margin: 0; font-size: var(--section-title-size); font-weight: 500; line-height: 1.4; }
 .panel-title { margin: 0; font-size: var(--panel-title-size); font-weight: 550; line-height: 1.4; }
+.compact-title { font-size: var(--fs-body); }
 .board-heading h1, .section-title, .panel-title { letter-spacing: -.01em; }
 .board-section-heading > :is(h2,h3) { margin-inline-end: auto; }
 
@@ -46,22 +47,20 @@ body { font-size: var(--fs-body); }
 .board-tabs > :is([aria-selected=true],[aria-pressed=true],[aria-current=page]) { color: var(--ink); font-weight: 550; }
 .board-tabs > :is(button,a):is(:hover,:focus-visible) { color: var(--ink); }
 
-.research-chart-frame { min-width: 0; border: 1px solid var(--line); border-radius: 6px; background: #fff; }
+.research-chart-frame { min-width: 0; }
 .research-chart-header { display: flex; align-items: flex-start; gap: 8px; padding: 4px 12px 0; }
 .research-chart-header > :not(.research-chart-expand) { flex: 1; min-width: 0; }
 .research-chart-expand { flex: none; margin-inline-start: auto; padding: 4px 0; border: 0; background: none; color: var(--muted); font-size: var(--fs-xs); font-weight: 400; }
-.research-chart-toolbar { border-block-start: 1px solid var(--line); padding: 5px 12px 0; }
-.research-chart-reading { min-block-size: 36px; border-block-start: 1px solid var(--line); padding-inline: 12px; color: var(--muted); }
+.research-chart-toolbar { padding: 5px 12px 0; }
+.research-chart-reading { min-block-size: 36px; padding-inline: 12px; color: var(--muted); }
 
-.research-table-scroll { overflow: auto; max-inline-size: 100%; border: 1px solid var(--line); border-radius: 6px; }
+.research-table-scroll { overflow: auto; max-inline-size: 100%; }
 .research-table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: var(--fs-body); font-variant-numeric: tabular-nums; }
 .research-table :is(th,td) { height: 32px; padding: 4px 8px; text-align: end; }
 .research-table :is(th,td):first-child { text-align: start; }
-.research-table thead th { background: #f5f7fa; border-block-end: 1px solid var(--line); color: var(--ink); font-weight: 500; }
-.research-table tbody tr + tr > :is(th,td) { border-block-start: 1px solid #eef0f3; }
-.research-table tbody tr:hover td { background: #f8fafc; }
-.research-table-scroll .research-table thead { position: sticky; inset-block-start: 0; z-index: 2; }
-.research-table .research-table-anchor { position: sticky; inset-inline-start: 0; z-index: 1; background: #f0f4f8; font-weight: 550; }
+.research-table thead th { color: var(--ink); font-weight: 500; }
+.research-table-scroll .research-table thead { position: sticky; inset-block-start: 0; z-index: 2; background: Canvas; }
+.research-table .research-table-anchor { position: sticky; inset-inline-start: 0; z-index: 1; background: Canvas; font-weight: 550; }
 .research-table thead .research-table-anchor { z-index: 3; }
 .research-table-compact { font-size: var(--fs-sm); white-space: nowrap; }
 .research-table-compact :is(th,td) { height: 28px; padding-block: 3px; }

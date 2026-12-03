@@ -55,7 +55,7 @@ const IndexMarket=memo(function IndexMarket({groups,quotes}) {
   const byContract=compact&&monthRows.length?new Map(monthRows.map(row=>[row.contract,row])):null;
   return <div className="intraday-indexes"><div>{data.books.map(({group,rows},i)=><IndexBasis key={group.code} group={group} quotes={quotes}
     rows={rows} strength={data.strength[i]} comparisons={byContract?rows.map(row=>byContract.get(row.contract)):null} difference={difference}/>)}</div>{!compact&&<section className="intraday-compare" aria-label="同月基差对照">
-    {data.months.map(({month,rows})=><section key={month} className="intraday-comparison-month" aria-label={month+'同月基差'}><div className="intraday-product-heading"><h2>{month}</h2></div>
+    {data.months.map(({month,rows})=><section key={month} className="intraday-comparison-month" aria-label={month+'同月基差'}><div className="intraday-product-heading"><h2 className="panel-title compact-title">{month}</h2></div>
       <table className="research-table intraday-basis"><colgroup><col/><col/><col/></colgroup><thead><tr><th scope="col">品种</th>{comparisonHeaders}</tr></thead><tbody>{rows.map(r=><tr key={r.product}><th scope="row">{r.product}</th><DifferenceCells row={r} limits={difference}/></tr>)}</tbody></table>
     </section>)}
   </section>}</div>;
