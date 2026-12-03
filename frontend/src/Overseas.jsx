@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useChart, useResource } from './charts.js';
 import './overseas.css';
 
@@ -13,44 +13,104 @@ const number = (value, signed = false) => value == null ? '—' : (signed && val
 const direction = value => value > 0 ? 'up' : value < 0 ? 'down' : '';
 const markerLine = (axis, value, color, type = 'solid', label) => ({
   [axis]: value, lineStyle: { color, type, width: 1 },
-  label: label ? { show: true, formatter: label, position: 'insideStartTop', color: '#a56864', padding: [2, 3], backgroundColor: '#fffe' } : { show: false },
+  label: label ? { show: true, formatter: label, position: 'end', distance: 3, fontSize: 10, color: '#a56864',
+    padding: [2, 4], borderRadius: 3, backgroundColor: '#ffffffe6' } : { show: false },
 });
 
-function options(rows, events, taco, visibility, locked, width, range) {
-  const dates = rows.map(row => row[0]), latest = rows.at(-1)[1];
-  const plotted = rows.map(row => row[1] == null ? null : row[1] - (taco ? 50 : 0));
-  const bars = taco ? TACO_FIELDS.map(([name, color], i) => ({
-    id: name, name, type: 'bar', stack: 'components', barWidth: '58%', data: rows.map(r => visibility[name] === false ? null : r[i + 2]),
-    itemStyle: { color, opacity: .9, borderWidth: (width - 90) / Math.min(range, rows.length) * .58 >= 9 ? .7 : 0, borderColor: '#fff' },
-  })) : [];
-  const stack = sign => rows.map(row => row.slice(2).reduce((sum, v) => sum + (v * sign > 0 ? v : 0), 0));
-  const fedLimit = Math.max(30, Math.ceil(Math.max(...plotted.map(Math.abs)) / 10) * 10 + 10);
-  const min = taco ? Math.min(-5, Math.floor(Math.min(...stack(-1)) / 5) * 5) : -fedLimit;
-  const max = taco ? Math.max(20, Math.ceil(Math.max(...stack(1)) / 5) * 5 + 5) : fedLimit;
-  const showRate = !taco && visibility.rate === true;
-  const lastPosition = latest == null ? null : latest - (taco ? 50 : 0);
-  const nearLatest = v => lastPosition != null && Math.abs(v - lastPosition) < (max - min) * .045;
+function tacoBarStyle(width, start, end) {
+  const dense = (width - 110) / (end - start + 1) < 8;
+  return { dense, barWidth: dense ? '100%' : '62%', barCategoryGap: dense ? '0%' : '38%',
+    itemStyle: { opacity: dense ? .55 : .8, borderWidth: dense ? 0 : .6, borderColor: '#fff' } };
+}
+
+function chartAxes(rows, taco, showRate, start, end, width) {
+  let low = 0, high = 0, latest = null;
+  for (let i = start; i <= end; i++) {
+    const [, score, ...contributions] = rows[i];
+    if (score != null) {
+      latest = taco ? score - 50 : score;
+      low = Math.min(low, latest);
+      high = Math.max(high, latest);
+    }
+    if (taco) {
+      low = Math.min(low, contributions.reduce((sum, v) => sum + Math.min(0, v ?? 0), 0));
+      high = Math.max(high, contributions.reduce((sum, v) => sum + Math.max(0, v ?? 0), 0));
+    }
+  }
+  const extent = Math.max(-low, high) * 1.08;
+  const interval = taco ? (width < 520 || -low + high > 55 ? 10 : 5) : extent > 60 ? 20 : 10;
+  const limit = Math.min(100, Math.max(40, Math.ceil(extent / interval) * interval));
+  const min = taco ? Math.max(-50, Math.floor(Math.min(-15, low * 1.08) / interval) * interval) : -limit;
+  const max = taco ? Math.min(50, Math.ceil(Math.max(20, high * 1.08) / interval) * interval) : limit;
   const axis = { type: 'value', axisTick: { show: false }, axisLine: { show: false }, axisLabel: { color: '#697582', fontSize: 11 } };
-  const mainAxis = { ...axis, min, max, interval: taco ? width < 480 && max - min > 55 ? 10 : 5 : 10,
-    splitLine: { lineStyle: { color: GRID, type: 'dashed' } },
-    axisLabel: { ...axis.axisLabel, formatter: v => v === 0 ? '{base|0}' : String(v),
-      rich: { base: { color: '#293744', fontWeight: 600 } } },
-  };
+  const label = (value, offset = 0) => value === 0 ? '{base|' + offset + '}' : String(value + offset);
+  const axisLabel = { ...axis.axisLabel, rich: { base: { color: '#293744', fontWeight: 600 } } };
+  const heading = name => ({ name, nameGap: 11, nameTextStyle: { fontSize: 10, color: '#697582' } });
+  const main = { ...axis, min, max, interval, ...heading(taco ? '分项贡献' : '鹰鸽指数'), axisLabel: { ...axisLabel,
+    formatter: value => value > 0 ? '+' + value : label(value) },
+    splitLine: { lineStyle: { color: GRID, type: 'dashed' } } };
+  const right = taco ? { ...axis, ...heading('压力总分'), min, max, interval, position: 'right', splitLine: { show: false },
+    axisLabel: { ...axisLabel, formatter: value => value === 15 ||
+      (latest != null && Math.abs(value - latest) < (max - min) * (width < 520 ? .065 : .045)) ? '' : label(value, 50) },
+  } : { ...axis, ...heading('2年期美债'), show: showRate, position: 'right', scale: true, splitLine: { show: false },
+    axisLabel: { ...axis.axisLabel, color: '#9d743e', formatter: value => value + '%' } };
+  return [main, right, { ...axis, gridIndex: 1, show: false, min: 0, max: 1 }];
+}
+
+function options(rows, events, taco, visibility, locked, width, range, visibleRange) {
+  const dates = rows.map(row => row[0]), latest = rows.findLast(row => row[1] != null)?.[1];
+  const plotted = rows.map(row => row[1] == null ? null : row[1] - (taco ? 50 : 0));
+  const { dense, itemStyle, ...barLayout } = tacoBarStyle(width, visibleRange.startValue, visibleRange.endValue);
+  const bars = taco ? TACO_FIELDS.map(([name, color], i) => ({
+    id: name, name, type: 'bar', stack: 'components', ...barLayout, data: rows.map(r => visibility[name] === false ? null : r[i + 2]),
+    itemStyle: { ...itemStyle, color },
+  })) : [];
+  const showRate = !taco && visibility.rate === true;
   const lines = [markerLine('yAxis', 0, '#c5cdd8')];
-  if (taco) lines.push(markerLine('yAxis', 15, '#b64d4960', 'dashed', '高压参考 65'));
-  if (!taco) lines.push(...events.map(e => markerLine('xAxis', e.axisDate, '#eceff4')));
+  const longFedRange = !taco && range > 365;
+  const compactFed = longFedRange && width <= 500;
+  if (taco) {
+    const guide = markerLine('yAxis', 15, '#b64d4960', 'dashed', '高压参考 65');
+    const visibleLatest = plotted[visibleRange.endValue];
+    if (visibleLatest != null && Math.abs(visibleLatest - 15) < 4) guide.label.position = 'insideEndTop';
+    lines.push(guide);
+    plotted.forEach((value, i) => {
+      if (value == null && plotted[i - 1] != null && plotted[i + 1] != null) lines.push([
+        { coord: [dates[i - 1], plotted[i - 1]], lineStyle: { color: BLUE, type: 'dashed', width: 1.25, opacity: .7 } },
+        { coord: [dates[i + 1], plotted[i + 1]] },
+      ]);
+    });
+  }
   if (locked) lines.push(markerLine('xAxis', locked, BLUE, 'dashed'));
   const point = dates.indexOf(locked);
+  const rotationDay = !taco && events.findLast(event => event.rotation_date)?.rotation_date;
+  const rotationIndex = dates.indexOf(rotationDay);
+  const rotationPoint = rotationIndex >= 0 && plotted[rotationIndex] != null ? [{
+    coord: [rotationDay, plotted[rotationIndex]], symbolSize: 5,
+    itemStyle: { color: GRAY, borderWidth: 0 },
+    label: { show: true, formatter: '票委轮值', position: 'left', color: '#7b8795', fontSize: 10 },
+  }] : [];
   const showYear = range === Infinity && dates[0].slice(0,4) !== dates.at(-1).slice(0,4);
   const monthStarts = new Set(dates.filter((date, i) => date.slice(0,7) !== dates[i - 1]?.slice(0,7)));
+  const fedTickMonths = longFedRange ? compactFed ? 6 : 3 : 1;
+  const firstTickMonth = range === Infinity ? Number(dates[0].slice(5,7)) : 1;
+  const dateLabel = day => {
+    if (!taco) {
+      const month = Number(day.slice(5,7));
+      return monthStarts.has(day) && (month - firstTickMonth) % fedTickMonths === 0 ? day.slice(2,7).replace('-', '/') : '';
+    }
+    if (showYear) return monthStarts.has(day) ? day.slice(2,7).replace('-', '/') : '';
+    return day.slice(5).replace('-', '/');
+  };
   const muted = !taco && plotted.some(v => v == null);
   const lowBands = [];
   if (muted) {
-    for (let i = 0; i < plotted.length; i++) {
+    const lastObserved = plotted.findLastIndex(value => value != null);
+    for (let i = 0; i <= lastObserved; i++) {
       if (plotted[i] != null) continue;
       const start = i;
       while (i + 1 < plotted.length && plotted[i + 1] == null) i++;
-      lowBands.push([{ xAxis: dates[start], name: width > 550 && i - start >= 15 ? '覆盖不足' : '' }, { xAxis: dates[i] }]);
+      lowBands.push([{ xAxis: dates[start], name: width > 550 && i - start >= 15 ? '本站覆盖不足' : '' }, { xAxis: dates[i] }]);
     }
   }
   const line = (id, data, color, width, extras = {}) => ({
@@ -63,12 +123,6 @@ function options(rows, events, taco, visibility, locked, width, range) {
       { offset: 1, color: sign > 0 ? '#b64d4905' : '#2b81672e' },
     ] } },
   });
-  const right = taco ? { ...axis, min, max, interval: mainAxis.interval, position: 'right', splitLine: { show: false },
-    axisLabel: { ...axis.axisLabel, formatter: v => nearLatest(v) ? '' : v === 0 ? '{base|50}' : String(v + 50),
-      rich: { base: { color: '#293744', fontWeight: 600 } } } } : {
-    ...axis, show: showRate, position: 'right', scale: true, splitLine: { show: false },
-    axisLabel: { ...axis.axisLabel, color: '#9d743e', formatter: v => v + '%' },
-  };
   const rates = [];
   if (showRate) {
     let observations = [];
@@ -82,69 +136,90 @@ function options(rows, events, taco, visibility, locked, width, range) {
     const relief = ['暂缓', '缩减', '撤回'].includes(e.stage);
     const directional = e.bp != null && e.bp !== 0;
     const color = taco ? relief ? BLUE : GRAY : e.bp > 0 ? '#b64d49' : e.bp < 0 ? '#2b8167' : GRAY;
-    const label = taco ? e.stage : [directional ? (e.bp > 0 ? '+' : '') + e.bp : '', e.dissents ? '异议 ' + e.dissents : ''].filter(Boolean).join(' · ');
+    const bp = directional && (!compactFed || Math.abs(e.bp) >= 50) ? (e.bp > 0 ? '+' : '') + e.bp : '';
+    const dissent = !longFedRange && e.dissents ? '异议 ' + e.dissents : '';
+    const label = taco ? (width >= 520 && e.short ? e.short : e.stage === '决议' ? '议息' : e.stage) : [bp, dissent].filter(Boolean).join(' · ');
     return { value: [e.axisDate, .58], symbol: taco && relief ? 'diamond' : directional ? 'triangle' : 'circle',
       symbolRotate: e.bp < 0 ? 180 : 0, symbolSize: taco && relief || directional ? 8 : 5, itemStyle: { color },
       label: { show: Boolean(label), position: 'bottom', formatter: label, color, fontSize: 10, distance: 3 } };
   });
   const xAxis = { type: 'category', data: dates, boundaryGap: true, axisTick: { show: false }, axisLine: { show: false } };
+  const right = showRate ? 100 : taco ? 76 : 50;
   return {
-    animation: false, grid: [{ left: 34, right: showRate || taco ? 58 : 50, top: 24, bottom: 66 },
-      { left: 34, right: showRate || taco ? 58 : 50, bottom: 29, height: 37 }],
+    animation: false, grid: [{ left: 34, right, top: 32, bottom: 66 },
+      { left: 34, right, bottom: 29, height: 37 }],
     tooltip: { trigger: 'axis', showContent: false, axisPointer: { type: 'line', lineStyle: { color: GRAY, type: 'dashed' } } },
     axisPointer: { link: [{ xAxisIndex: 'all' }], label: { backgroundColor: '#394657' } },
-    dataZoom: [{ type: 'inside', xAxisIndex: [0, 1], startValue: Math.max(0, dates.length - range),
-      endValue: dates.length - 1, zoomOnMouseWheel: false, moveOnMouseWheel: false }],
+    dataZoom: [{ type: 'inside', xAxisIndex: [0, 1], ...visibleRange, zoomOnMouseWheel: false, moveOnMouseWheel: false }],
     xAxis: [
       { ...xAxis, axisLabel: { show: false }, axisPointer: { label: { show: false } } },
-      { ...xAxis, gridIndex: 1, axisLabel: { color: '#697582', hideOverlap: true, margin: 7, interval: showYear ? 0 : 'auto',
-        formatter: date => showYear ? monthStarts.has(date) ? date.slice(2,7).replace('-', '/') : '' : date.slice(5).replace('-', '/') } },
+      { ...xAxis, gridIndex: 1, axisLabel: { color: '#697582', hideOverlap: true, margin: 7,
+        interval: !taco || showYear ? 0 : 'auto', formatter: dateLabel } },
     ],
-    yAxis: [mainAxis, right, { ...axis, gridIndex: 1, show: false, min: 0, max: 1 }],
+    yAxis: chartAxes(rows, taco, showRate, visibleRange.startValue, visibleRange.endValue, width),
     series: [...bars,
-      ...(taco ? [line('halo', plotted, '#ffffffe0', 3.6, { z: 8 })] : [area(1), area(-1)]),
+      ...(taco ? [line('halo', plotted, '#ffffffe0', dense && width < 520 ? 3 : 3.6, { z: 8 })] : [area(1), area(-1)]),
       ...rates.map((data, i) => line('rate'+i, data, '#c49a52', 1.35, { step: false, yAxisIndex: 1, lineStyle: { color: '#c49a52', width: 1.35, type: 'dashed' } })),
-      line('index', plotted, BLUE, taco ? 2.25 : 2.1, { z: 10,
+      line('index', plotted, BLUE, taco ? dense && width < 520 ? 1.8 : 2.15 : 2.1, { z: 10,
         markArea: lowBands.length ? { silent: true, itemStyle: { color: '#f4f6f9' }, label: { color: '#697582', position: 'insideTop', fontSize: 11 }, data: lowBands } : undefined,
         markLine: { symbol: 'none', silent: true, data: lines },
         markPoint: { silent: true, symbol: 'circle', symbolSize: 7, label: { show: false },
           itemStyle: { color: '#fff', borderColor: BLUE, borderWidth: 2 },
-          data: point >= 0 && plotted[point] != null ? [{ coord: [locked, plotted[point]] }] : [] },
+          data: point >= 0 && plotted[point] != null ? [...rotationPoint, { coord: [locked, plotted[point]] }] : rotationPoint },
         endLabel: { show: latest != null, formatter: p => number(p.value + (taco ? 50 : 0), !taco), color: '#fff', backgroundColor: BLUE,
-          padding: [3, 5], borderRadius: 4, distance: showRate ? -56 : 4, fontSize: 11, fontWeight: 600 },
+          padding: [3, 5], borderRadius: 4, distance: showRate ? 47 : 4, fontSize: 11, fontWeight: 600 },
       }),
       { type: 'scatter', id: 'events', xAxisIndex: 1, yAxisIndex: 2, data: eventPoints, labelLayout: { hideOverlap: true },
-        markLine: { symbol: 'none', silent: true, data: [...(!taco ? events.map(e => markerLine('xAxis', e.axisDate, '#eceff4')) : []),
-          ...(locked ? [markerLine('xAxis', locked, BLUE, 'dashed')] : [])] } },
+        markLine: { symbol: 'none', silent: true, data: [
+          ...(taco ? [markerLine('yAxis', .98, GRID)] : []),
+          ...(locked ? [markerLine('xAxis', locked, BLUE, 'dashed')] : []),
+        ] } },
     ],
   };
 }
 
 function Research({ data, taco }) {
-  const ranges = taco ? [['近60日', 60], ['近半年', 126], ['全区间', Infinity]] : [['近半年', 183], ['近一年', 365], ['全区间', Infinity]];
-  const [range, setRange] = useState(taco ? Infinity : 365), [visibility, setVisibility] = useState({});
+  const all = useMemo(() => data.points.slice(Math.max(0, data.points.findIndex(row => row[1] != null))), [data.points]);
+  const ranges = taco ? [['近60交易日', 60], ['近半年', 126], ['全区间', Infinity]]
+    : [['近半年', 183], ['近1年', 365], ['近2年', 730], ['全区间', Infinity]];
+  const [range, setRange] = useState(Infinity), [visibility, setVisibility] = useState({});
   const [locked, setLocked] = useState(null), [hover, setHover] = useState(null), [doc, setDoc] = useState(null);
+  const [chartWidth, setChartWidth] = useState(0);
   const evidence = useResource(doc ? API + 'fed/doc/' + doc : '', 0, doc);
   const chart = useRef(null), zoom = useRef(null), chartInstance = useRef(null);
-  const all = data.points;
-  const firstValid = all.find(row => row[1] != null)?.[0];
+  useEffect(() => {
+    const observer = new ResizeObserver(([entry]) => setChartWidth(Math.round(entry.contentRect.width)));
+    observer.observe(chart.current);
+    return () => observer.disconnect();
+  }, []);
   const events = (taco ? data.events : data.meetings).filter(event => event.date <= data.date)
     .map(event => ({ ...event, axisDate: event.date >= all[0][0] ? all.find(row => row[0] >= event.date)?.[0] : null }));
-  const selected = all.find(row => row[0] === (locked || hover)) || all.at(-1);
+  const selected = all.find(row => row[0] === (locked || hover || data.date)) || all.at(-1);
+  const rotation = !taco && events.find(event => event.rotation_date &&
+    (event.rotation_date === selected[0] || event.date === selected[0]));
   const change = data.comparison ? data.score - data.comparison[1] : null;
   const maximum = taco ? all.at(-1).slice(2).indexOf(Math.max(...all.at(-1).slice(2))) : -1;
   const toggleLock = day => { if (day) setLocked(value => value === day ? null : day); };
+  const visibleRange = { startValue: Math.max(0, all.length - range), endValue: all.length - 1 };
   useChart(chart, instance => {
     chartInstance.current = instance;
-    const config = options(all, events.filter(event=>event.axisDate), taco, visibility, locked, instance.getWidth(), range);
-    if (zoom.current) Object.assign(config.dataZoom[0], zoom.current);
-    instance.setOption(config, { notMerge: true });
+    const width = chartWidth || instance.getWidth();
+    instance.setOption(options(all, events.filter(event=>event.axisDate), taco, visibility, locked,
+      width, range, zoom.current || visibleRange), { notMerge: true });
     instance.off('updateAxisPointer');
     instance.off('click');
     instance.off('datazoom');
     instance.on('datazoom', () => {
-      const [{ start, end }] = instance.getOption().dataZoom;
-      zoom.current = { start, end, startValue: undefined, endValue: undefined };
+      const [{ startValue, endValue }] = instance.getOption().dataZoom;
+      zoom.current = { startValue, endValue };
+      const adjustment = { yAxis: chartAxes(all, taco, visibility.rate === true, startValue, endValue, width) };
+      if (taco) {
+        const { dense, ...layout } = tacoBarStyle(width, startValue, endValue);
+        adjustment.series = [...TACO_FIELDS.map(([id]) => ({ id, ...layout })),
+          { id: 'halo', lineStyle: { width: dense && width < 520 ? 3 : 3.6 } },
+          { id: 'index', lineStyle: { width: dense && width < 520 ? 1.8 : 2.15 } }];
+      }
+      instance.setOption(adjustment);
     });
     instance.on('updateAxisPointer', event => {
       const value = event.axesInfo?.find(axis => axis.axisDim === 'x')?.value;
@@ -162,11 +237,11 @@ function Research({ data, taco }) {
     });
     zr.off('globalout');
     zr.on('globalout', () => { if (!locked) setHover(null); });
-  }, [data, taco, range, visibility, locked]);
+  }, [data, taco, range, visibility, locked, chartWidth]);
   const lockEvent = event => {
-    const i = all.findIndex(row => row[0] === event.axisDate) / (all.length - 1) * 100;
-    const current = zoom.current || { start: (1 - range / all.length) * 100, end: 100 };
-    if (i < current.start || i > current.end) { zoom.current = null; setRange(Infinity); }
+    const i = all.findIndex(row => row[0] === event.axisDate);
+    const { startValue, endValue } = zoom.current || visibleRange;
+    if (i < startValue || i > endValue) { zoom.current = null; setRange(Infinity); }
     setHover(event.axisDate);
     toggleLock(event.axisDate);
     chart.current?.focus({ preventScroll: true });
@@ -185,7 +260,7 @@ function Research({ data, taco }) {
   const legend = taco ? TACO_FIELDS.map(([name, color]) => [name, name, color]) : [['rate', '2年期美债', '#c49a52']];
   return <>
     <header className="overseas-heading">
-      <div><h1>{taco ? '特朗普压力指数' : '美联储鹰鸽指数'}</h1><p>{taco ? '0–100 分 · 50 为中性' : '试行 · FOMC 官方声明及当年票委公开发言'}</p></div>
+      <div><h1>{taco ? '特朗普压力指数' : '美联储鹰鸽指数'}</h1><p>{taco ? '0–100 分 · 50 为中性' : '试行 · 票委官方发言 · −100 至 +100'}{data.preview && ' · 复核候选'}</p></div>
       <div><time dateTime={data.date}>{data.date} 美东</time>{!taco && data.next_meeting && <p>下次 FOMC {data.next_meeting.slice(5)}</p>}</div>
     </header>
     <div className="overseas-metrics">
@@ -199,7 +274,7 @@ function Research({ data, taco }) {
       <div className="overseas-legend" aria-label="图例">
         <span><i style={{ '--mark': BLUE }} className="overseas-line" />{taco ? '总分' : '综合'}</span>
         {legend.map(([key, text, color]) => {
-          const on = taco ? visibility[key] !== false : visibility[key] === true;
+          const on = key === 'rate' ? visibility[key] === true : visibility[key] !== false;
           return <button key={key} aria-pressed={on} onClick={() => setVisibility(value => ({ ...value, [key]: !on }))}><i style={{ '--mark': color }} className={taco ? '' : 'overseas-line'} />{text}</button>;
         })}
       </div>
@@ -213,13 +288,21 @@ function Research({ data, taco }) {
       aria-label={taco ? '压力总分与分项贡献，方向键查看日期，Esc 解除锁定' : '鹰鸽综合指数与利率决议，方向键查看日期，Esc 解除锁定'} />
     <div className={'overseas-readout' + (locked ? ' locked' : '')}>
       <time dateTime={selected[0]}>{selected[0]}</time><strong>{number(selected[1], !taco)}</strong>
-      {taco ? TACO_FIELDS.map(([name, color], i) => <span key={name}><i style={{ '--mark': color }} />{name} {number(selected[i + 2], true)}</span>)
+      {taco ? selected[1] == null ? <span>当日缺值</span>
+        : TACO_FIELDS.map(([name, color], i) => <span key={name}><i style={{ '--mark': color }} />{name} {number(selected[i + 2], true)}</span>)
         : visibility.rate && <span>2Y {selected[2] == null ? '—' : number(selected[2]) + '%'}</span>}
+      {rotation && <span>票委轮值切换 · {rotation.rotation_date.slice(5)}</span>}
       {locked && <button onClick={() => { setLocked(null); setHover(null); }}>解除锁定</button>}
     </div>
-    {!taco && firstValid && <p className="overseas-coverage">有效序列始于 <time dateTime={firstValid}>{firstValid}</time></p>}
-    <section className="overseas-details">
-      <h2>{taco ? '政策事件' : '利率决议'}</h2>
+    {!taco && <section className="overseas-details">
+      <h2>官员立场</h2>
+      <div className="overseas-members">{data.members.toSorted((a, b) => b[1] - a[1]).map(([name, score, id]) => <button key={name}
+        disabled={!id} aria-expanded={doc != null && doc === id} onClick={() => setDoc(doc === id ? null : id)}>{name} <strong className={direction(score)}>{number(score, true)}</strong></button>)}</div>
+      {doc && <aside className="overseas-doc">{evidence.data ? <><a href={evidence.data.url} target="_blank" rel="noreferrer">{evidence.data.date} · {evidence.data.title} ↗</a>
+        {evidence.data.evidence.map(line => <blockquote key={line}>{line}</blockquote>)}</> : <p role="status">{evidence.error || '读取原文证据…'}</p>}</aside>}
+    </section>}
+    <details className="overseas-details">
+      <summary>{taco ? '政策事件' : '利率决议'}</summary>
       <div className="overseas-events">{events.slice().reverse().map(event => <article key={event.date + (event.id || '')}>
         <button disabled={!event.axisDate} aria-pressed={Boolean(event.axisDate && locked === event.axisDate)} onClick={() => lockEvent(event)}>
           <time dateTime={event.date}>{event.date}</time><span className="event-stage">{taco ? event.stage : event.bp == null ? '决议' : event.bp === 0 ? '维持' : (event.bp > 0 ? '+' : '') + event.bp + ' bp'}</span>
@@ -228,14 +311,7 @@ function Research({ data, taco }) {
         </button>
         <a href={event.url} target="_blank" rel="noreferrer" aria-label={event.date + ' 官方出处'}>出处 ↗</a>
       </article>)}</div>
-    </section>
-    {!taco && <section className="overseas-details">
-      <h2>官员立场</h2>
-      <div className="overseas-members">{data.members.toSorted((a, b) => b[1] - a[1]).map(([name, score, id]) => <button key={name}
-        disabled={!id} aria-expanded={doc != null && doc === id} onClick={() => setDoc(doc === id ? null : id)}>{name} <strong className={direction(score)}>{number(score, true)}</strong></button>)}</div>
-      {doc && <aside className="overseas-doc">{evidence.data ? <><a href={evidence.data.url} target="_blank" rel="noreferrer">{evidence.data.date} · {evidence.data.title} ↗</a>
-        {evidence.data.evidence.map(line => <blockquote key={line}>{line}</blockquote>)}</> : <p role="status">{evidence.error || '读取原文证据…'}</p>}</aside>}
-    </section>}
+    </details>
   </>;
 }
 
