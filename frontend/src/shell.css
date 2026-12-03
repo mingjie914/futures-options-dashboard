@@ -31,9 +31,9 @@
 .unified-topbar a[aria-current=page]{color:var(--ink);font-weight:650}
 .unified-shell .board-content{width:var(--page-width);margin:0 auto;padding:8px 0 32px;min-width:0;--section-title-size:var(--fs-xl)}
 .board-tabs{display:flex;gap:24px;overflow-x:auto;white-space:nowrap;scrollbar-width:thin;padding:0;margin:0 0 20px}
-.unified-shell .board-tabs>button{flex-shrink:0;padding:6px 0;border:0;border-radius:0;background:none;color:#626b77;font-family:inherit;font-size:var(--fs-lg);font-weight:450;line-height:28px}
-.unified-shell .board-tabs>button:is([aria-selected=true],[aria-pressed=true]){color:#181b20;font-weight:550}
-.unified-shell .board-tabs>button:is(:hover,:focus-visible){color:#181b20;background:none}
+.unified-shell .board-tabs>:is(button,a){flex-shrink:0;padding:6px 0;border:0;border-radius:0;background:none;color:#626b77;font-family:inherit;font-size:var(--fs-lg);font-weight:450;line-height:28px}
+.unified-shell .board-tabs>:is([aria-selected=true],[aria-pressed=true],[aria-current=page]){color:var(--ink);font-weight:550}
+.unified-shell .board-tabs>:is(button,a):is(:hover,:focus-visible){color:var(--ink);background:none}
 .unified-shell .board-content :is(select,input[type=date],input[role=combobox]){min-height:36px;padding:6px 8px;border:0;border-radius:6px;background:transparent;color:#303641;font-family:inherit;font-size:var(--fs-body);font-weight:500;line-height:1.6}
 .unified-shell .board-content :is(select,input[role=combobox]){font-weight:550}
 @media(max-width:600px){.board-tabs{gap:20px}}

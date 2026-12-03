@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useChart, useResource } from './charts.js';
+import { Metric, useChart, useResource } from './charts.js';
 import './overseas.css';
 
 const API = '/api/futures/v1/observation/macro/';
@@ -256,16 +256,18 @@ function Research({ data, taco }) {
   };
   const legend = taco ? TACO_FIELDS.map(([name, color]) => [name, name, color]) : [['rate', '2年期美债', '#c49a52']];
   return <>
-    <header className="overseas-heading">
-      <div><h1>{taco ? '特朗普压力指数' : '美联储鹰鸽指数'}</h1>{data.preview && <p>复核候选</p>}</div>
-      <div><time dateTime={data.date}>{data.date} 美东</time>{!taco && data.next_meeting && <p>下次 FOMC {data.next_meeting.slice(5)}</p>}</div>
+    <header className="observation-heading overseas-heading">
+      <div><h1>{taco ? '特朗普压力指数' : '美联储鹰鸽指数'}</h1>{data.preview && <p className="sub">复核候选</p>}</div>
+      <div className="sub"><time dateTime={data.date}>{data.date} 美东</time>{!taco && data.next_meeting && <p>下次 FOMC {data.next_meeting.slice(5)}</p>}</div>
     </header>
-    <div className="overseas-metrics">
+    <div className="observation-section-heading overseas-metrics">
       <div className="overseas-main-value"><strong>{number(data.score, !taco)}</strong><span className={direction(taco ? data.score - 50 : data.score)}>
         {taco ? data.score >= 65 ? '偏高压力' : data.score <= 35 ? '偏低压力' : '中性' : data.score > 0 ? '偏鹰' : data.score < 0 ? '偏鸽' : '中性'}
       </span></div>
-      <div><span>{taco ? '较20个交易日前' : '较上次决议前'}</span><strong className={direction(change)}>{number(change, true)}</strong></div>
-      <div><span>{taco ? '最大贡献项' : '票委覆盖'}</span><strong>{taco ? <>{TACO_FIELDS[maximum][0]} {number(all.at(-1)[maximum + 2], true)}</> : <>{data.coverage.voters_with_scores}/{data.coverage.voters}</>}</strong></div>
+      <Metric label={taco ? '较20个交易日前' : '较上次决议前'} value={number(change, true)} valueClassName={direction(change)} />
+      <Metric label={taco ? '最大贡献项' : '票委覆盖'} value={taco
+        ? `${TACO_FIELDS[maximum][0]} ${number(all.at(-1)[maximum + 2], true)}`
+        : `${data.coverage.voters_with_scores}/${data.coverage.voters}`} />
     </div>
     <div className="overseas-controls">
       <div className="overseas-legend" aria-label="图例">
@@ -321,7 +323,7 @@ export default function Overseas() {
     window.addEventListener('popstate', pop);
     return () => window.removeEventListener('popstate', pop);
   }, []);
-  return <main className="board-content overseas">
+  return <main className="board-content observation-page overseas" aria-busy={resource.busy}>
     <nav className="board-tabs" aria-label="海外指数">{[['taco','TACO指数'],['fed','鹰鸽指数']].map(([id,label]) =>
       <a key={id} href={'?view=' + id} aria-current={view === id ? 'page' : undefined} onClick={event => {
         if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
@@ -329,6 +331,6 @@ export default function Overseas() {
         if (id !== view) { history.pushState({}, '', event.currentTarget.href); setView(id); }
       }}>{label}</a>)}</nav>
     {resource.data ? <Research key={view} data={resource.data} taco={taco} />
-      : <p role="status" className="overseas-status">{resource.error || '读取指数…'}</p>}
+      : <p role={resource.error ? 'alert' : 'status'} className="sub">{resource.error || '读取指数…'}</p>}
   </main>;
 }
