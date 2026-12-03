@@ -3,7 +3,7 @@
 .overseas .board-tabs a[aria-current]{color:var(--ink);font-weight:650;border-bottom-color:var(--ink)}
 .overseas-heading{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-top:6px}
 .overseas-heading h1{font-size:20px;font-weight:600;margin:0 0 5px}
-.overseas-heading p,.overseas-heading time,.overseas-status{margin:0;color:var(--muted);font-size:var(--fs-sm)}
+.overseas-heading p,.overseas-heading time,.overseas-status,.overseas-coverage{margin:0;color:var(--muted);font-size:var(--fs-sm)}
 .overseas-heading div:last-child{text-align:right;white-space:nowrap}
 .overseas-heading time+p{margin-top:4px}
 .overseas-metrics{display:flex;align-items:baseline;flex-wrap:wrap;gap:7px 20px;margin:13px 0 16px}
@@ -33,6 +33,7 @@
 .overseas-readout.locked{border-color:var(--overseas-blue);background:#f1f5fb}
 .overseas-readout strong,.overseas-readout button{color:var(--overseas-blue)}
 .overseas-readout button{margin-left:auto;text-decoration:underline}
+.overseas .overseas-coverage{margin-top:8px;font-size:var(--fs-xs)}
 .overseas-details{margin:20px 0}
 .overseas-details h2{margin:0 0 8px;font-size:var(--fs-md);font-weight:600}
 .overseas-events{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr));gap:0 18px}

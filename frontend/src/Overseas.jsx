@@ -41,6 +41,8 @@ function options(rows, events, taco, visibility, locked, width, range) {
   if (!taco) lines.push(...events.map(e => markerLine('xAxis', e.axisDate, '#eceff4')));
   if (locked) lines.push(markerLine('xAxis', locked, BLUE, 'dashed'));
   const point = dates.indexOf(locked);
+  const showYear = range === Infinity && dates[0].slice(0,4) !== dates.at(-1).slice(0,4);
+  const monthStarts = new Set(dates.filter((date, i) => date.slice(0,7) !== dates[i - 1]?.slice(0,7)));
   const muted = !taco && plotted.some(v => v == null);
   const lowBands = [];
   if (muted) {
@@ -95,7 +97,8 @@ function options(rows, events, taco, visibility, locked, width, range) {
       endValue: dates.length - 1, zoomOnMouseWheel: false, moveOnMouseWheel: false }],
     xAxis: [
       { ...xAxis, axisLabel: { show: false }, axisPointer: { label: { show: false } } },
-      { ...xAxis, gridIndex: 1, axisLabel: { color: '#697582', hideOverlap: true, margin: 7, formatter: date => date.slice(5).replace('-', '/') } },
+      { ...xAxis, gridIndex: 1, axisLabel: { color: '#697582', hideOverlap: true, margin: 7, interval: showYear ? 0 : 'auto',
+        formatter: date => showYear ? monthStarts.has(date) ? date.slice(2,7).replace('-', '/') : '' : date.slice(5).replace('-', '/') } },
     ],
     yAxis: [mainAxis, right, { ...axis, gridIndex: 1, show: false, min: 0, max: 1 }],
     series: [...bars,
@@ -119,11 +122,12 @@ function options(rows, events, taco, visibility, locked, width, range) {
 
 function Research({ data, taco }) {
   const ranges = taco ? [['近60日', 60], ['近半年', 126], ['全区间', Infinity]] : [['近半年', 183], ['近一年', 365], ['全区间', Infinity]];
-  const [range, setRange] = useState(taco ? 60 : 365), [visibility, setVisibility] = useState({});
+  const [range, setRange] = useState(taco ? Infinity : 365), [visibility, setVisibility] = useState({});
   const [locked, setLocked] = useState(null), [hover, setHover] = useState(null), [doc, setDoc] = useState(null);
   const evidence = useResource(doc ? API + 'fed/doc/' + doc : '', 0, doc);
   const chart = useRef(null), zoom = useRef(null), chartInstance = useRef(null);
   const all = data.points;
+  const firstValid = all.find(row => row[1] != null)?.[0];
   const events = (taco ? data.events : data.meetings).filter(event => event.date <= data.date)
     .map(event => ({ ...event, axisDate: event.date >= all[0][0] ? all.find(row => row[0] >= event.date)?.[0] : null }));
   const selected = all.find(row => row[0] === (locked || hover)) || all.at(-1);
@@ -213,6 +217,7 @@ function Research({ data, taco }) {
         : visibility.rate && <span>2Y {selected[2] == null ? '—' : number(selected[2]) + '%'}</span>}
       {locked && <button onClick={() => { setLocked(null); setHover(null); }}>解除锁定</button>}
     </div>
+    {!taco && firstValid && <p className="overseas-coverage">有效序列始于 <time dateTime={firstValid}>{firstValid}</time></p>}
     <section className="overseas-details">
       <h2>{taco ? '政策事件' : '利率决议'}</h2>
       <div className="overseas-events">{events.slice().reverse().map(event => <article key={event.date + (event.id || '')}>
